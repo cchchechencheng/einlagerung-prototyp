@@ -2,6 +2,7 @@ import { open, getConfig, setConfig } from "./store.js";
 import { Scanner } from "./camera.js";
 import { analyzeMark, SHAPE_NAMES } from "./mark.js";
 import { vorschlag } from "./planner.js";
+import { theme, toggleTheme } from "./theme.js";
 import { downloadCsv } from "./export.js";
 
 const app = document.getElementById("app");
@@ -330,7 +331,8 @@ function view() {
         h("button", { class: "link", onclick: () => downloadCsv(S.events) }, "Protokoll exportieren (" + S.events.length + ")"),
         H.confirmReset
           ? h("span", { class: "row" }, h("button", { class: "link warn", onclick: async () => { H.confirmReset = false; await store.reset(); go("aufgaben"); } }, "Ja, alles zurücksetzen"), h("button", { class: "link", onclick: () => { H.confirmReset = false; render(); } }, "Abbrechen"))
-          : h("button", { class: "link", onclick: () => { H.confirmReset = true; render(); } }, "Testdaten zurücksetzen"))
+          : h("button", { class: "link", onclick: () => { H.confirmReset = true; render(); } }, "Testdaten zurücksetzen"),
+        h("button", { class: "link", onclick: () => { toggleTheme(); render(); } }, theme() === "dark" ? "Hell anzeigen" : "Dunkel anzeigen"))
     ], h("button", { class: "btn primary block", onclick: () => {
       const url = document.getElementById("cfg-url").value.trim(), key = document.getElementById("cfg-key").value.trim();
       if (!/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/.test(url) || key.length < 20) { H.err = "Bitte eine Projekt-URL wie https://abcd.supabase.co und den anon key eintragen."; return render(); }

@@ -1,6 +1,7 @@
 import { open, getConfig, setConfig } from "./store.js";
 import { downloadCsv } from "./export.js";
 import { ARTIKEL, LIEFERUNGEN } from "./daten.js";
+import { theme, toggleTheme } from "./theme.js";
 
 const app = document.getElementById("app");
 const V = { filter: null, sel: null, selSlot: null, banner: "", connErr: "", gang: "A", scrollTo: null, mode: "sn", connOpen: false, page: "einlagerung", mandant: "alle", q: "" };
@@ -194,6 +195,7 @@ function topbar(handTxt) {
     h("input", { type: "search", id: "suche", class: "top-search", placeholder: "Suche: SN, Palette, Platz", value: V.q, "aria-label": "Suche nach SN, Palette oder Platz", oninput: e => { V.q = e.target.value; render(); } }),
     h("div", { class: "appbar-right" },
       h("span", { class: "live" }, h("span", { class: "muted", text: "Handheld" }), h("b", { text: handTxt })),
+      h("button", { class: "theme-btn", title: theme() === "dark" ? "Hell anzeigen" : "Dunkel anzeigen", "aria-label": theme() === "dark" ? "Hell anzeigen" : "Dunkel anzeigen", onclick: () => { toggleTheme(); render(); } }, theme() === "dark" ? "☀" : "☾"),
       connectButton()));
 }
 function paletteRows() {

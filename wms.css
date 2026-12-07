@@ -111,8 +111,8 @@ td.sn { font-weight: 600; }
 .seg button[aria-pressed="true"] { background: var(--panel); color: var(--fg); box-shadow: 0 0 0 1px var(--line); }
 :root { --uA: #2f4b7c; --uA-fg: #fff; --uB: #8fa6cc; --uB-fg: #111; --uC: #dfe6f2; --uC-fg: #111;
   --hk: #b4410c; --hk-fg: #fff; --hb: #f2c46b; --hb-fg: #111; --ho: #cfe8d5; --ho-fg: #111; }
-@media (prefers-color-scheme: dark) { :root { --uA: #a9bfe6; --uA-fg: #111; --uB: #5b7099; --uB-fg: #fff; --uC: #2c3850; --uC-fg: #e6e6e6;
-  --hk: #fb923c; --hk-fg: #111; --hb: #8a6a1f; --hb-fg: #fff; --ho: #2f5a3c; --ho-fg: #eee; } }
+:root[data-theme="dark"] { --uA: #a9bfe6; --uA-fg: #111; --uB: #5b7099; --uB-fg: #fff; --uC: #2c3850; --uC-fg: #e6e6e6;
+  --hk: #fb923c; --hk-fg: #111; --hb: #8a6a1f; --hb-fg: #fff; --ho: #2f5a3c; --ho-fg: #eee; }
 .regal-grid .cell.u-A, .legend i.u-A { background: var(--uA); color: var(--uA-fg); }
 .regal-grid .cell.u-B, .legend i.u-B { background: var(--uB); color: var(--uB-fg); }
 .regal-grid .cell.u-C, .legend i.u-C { background: var(--uC); color: var(--uC-fg); }
@@ -181,3 +181,5 @@ td.sn { font-weight: 600; }
   .nav-item { width: auto; white-space: nowrap; }
   .content { display: block; }
 }
+
+.theme-btn { width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel); color: var(--fg); cursor: pointer; font-size: 14px; line-height: 1; }

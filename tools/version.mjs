@@ -6,7 +6,7 @@ import fs from "fs";
 
 const d = new Date();
 const v = [d.getFullYear(), d.getMonth() + 1, d.getDate(), d.getHours(), d.getMinutes()].map(n => String(n).padStart(2, "0")).join("");
-const modules = ["app.js", "wms.js", "store.js", "daten.js", "camera.js", "mark.js", "export.js", "planner.js"];
+const modules = ["app.js", "wms.js", "store.js", "daten.js", "camera.js", "mark.js", "export.js", "planner.js", "theme.js"];
 const map = { imports: Object.fromEntries(modules.map(m => ["./" + m, "./" + m + "?v=" + v])) };
 const mapTag = `<script type="importmap" id="versionen">${JSON.stringify(map)}</script>`;
 
