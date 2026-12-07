@@ -277,7 +277,13 @@ function connectButton() {
           if (!/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/.test(url) || key.length < 20) { V.connErr = "Projekt-URL wie https://abcd.supabase.co und Schlüssel eintragen."; return render(); }
           setConfig({ url: url.replace(/\/$/, ""), key }); location.reload();
         } }, "Verbinden"),
-        on ? h("button", { class: "btn", onclick: () => { setConfig(null); location.reload(); } }, "Trennen") : null)) : null);
+        on ? h("button", { class: "btn", onclick: () => { setConfig(null); location.reload(); } }, "Trennen") : null),
+      // Testdaten auf den Start zurück: verbunden für alle Geräte, sonst nur für diesen Rechner
+      V.resetFrage
+        ? h("div", { class: "actions" },
+            h("button", { class: "link warn", id: "reset-ja", onclick: async () => { V.resetFrage = false; V.sel = null; V.selSlot = null; V.waehle = null; V.merk = null; await store.reset(); render(); } }, on ? "Ja, für alle Geräte zurücksetzen" : "Ja, zurücksetzen"),
+            h("button", { class: "link", onclick: () => { V.resetFrage = false; render(); } }, "Abbrechen"))
+        : h("button", { class: "link", id: "reset", onclick: () => { V.resetFrage = true; render(); } }, "Testdaten zurücksetzen")) : null);
 }
 
 // Navigation: oben das Globale (Mandant, Suche, Sync), links wo man im System ist (Bereich → Seite).

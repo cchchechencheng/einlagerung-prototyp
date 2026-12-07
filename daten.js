@@ -4,7 +4,7 @@
 // Der übrige Bestand ist erfunden, aber nach den Planungsregeln eingeräumt (fester Zufall, bei jedem Laden gleich).
 
 // Wird bei jeder Änderung der Testdaten hochgezählt: Geräte ohne Verbindung laden dann neu.
-export const DATENSTAND = "2026-12-07c";
+export const DATENSTAND = "2026-12-07d";
 
 export const GAENGE = "ABCDEFGHIJKLMNOPQRS".split("");
 export const FELDER = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
