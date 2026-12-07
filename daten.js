@@ -3,6 +3,9 @@
 // Gang A, Feld 04–06 entspricht den gedruckten Testetiketten und dem Ablauf in Figma.
 // Der übrige Bestand ist erfunden, aber nach den Planungsregeln eingeräumt (fester Zufall, bei jedem Laden gleich).
 
+// Wird bei jeder Änderung der Testdaten hochgezählt: Geräte ohne Verbindung laden dann neu.
+export const DATENSTAND = "2026-12-07c";
+
 export const GAENGE = "ABCDEFGHIJKLMNOPQRS".split("");
 export const FELDER = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 export const EBENEN = { 1: 2.0, 2: 1.5, 3: 1.5, 4: 1.0 }; // Fachhöhe in m
@@ -11,18 +14,18 @@ export const code = (gang, feld, ebene, fach) => `${gang}-${String(feld).padStar
 
 // Stammdaten je SN. klasse: A = Schnelldreher, B = mittel, C = Langsamdreher. haltbarTage: null = kein MHD.
 export const ARTIKEL = {
-  "40218-11": { name: "Kaffeebohnen 1 kg", klasse: "A", proWoche: 34, haltbarTage: 365 },
-  "30777-04": { name: "Toilettenpapier 8 Rollen", klasse: "A", proWoche: 41, haltbarTage: null },
-  "88120-07": { name: "Waschmittel 5 kg", klasse: "A", proWoche: 29, haltbarTage: 730 },
-  "19003-05": { name: "Nudeln 500 g", klasse: "A", proWoche: 31, haltbarTage: 540 },
-  "55310-02": { name: "Olivenöl 0,75 l", klasse: "B", proWoche: 12, haltbarTage: 540 },
-  "61902-03": { name: "Katzenstreu 10 l", klasse: "B", proWoche: 14, haltbarTage: null },
-  "72450-01": { name: "Druckerpapier A4", klasse: "B", proWoche: 9, haltbarTage: null },
-  "66871-02": { name: "Haferflocken 500 g", klasse: "B", proWoche: 11, haltbarTage: 300 },
-  "90412-01": { name: "Schrauben M8", klasse: "C", proWoche: 2, haltbarTage: null },
-  "33015-09": { name: "Ersatzfilter", klasse: "C", proWoche: 3, haltbarTage: null },
-  "47720-03": { name: "Gartenerde 40 l", klasse: "C", proWoche: 1, haltbarTage: null },
-  "58100-06": { name: "Weihnachtsdeko", klasse: "C", proWoche: 1, haltbarTage: null },
+  "40218": { name: "Kaffeebohnen 1 kg", klasse: "A", proWoche: 34, haltbarTage: 365 },
+  "30777": { name: "Toilettenpapier 8 Rollen", klasse: "A", proWoche: 41, haltbarTage: null },
+  "88120": { name: "Waschmittel 5 kg", klasse: "A", proWoche: 29, haltbarTage: 730 },
+  "19003": { name: "Nudeln 500 g", klasse: "A", proWoche: 31, haltbarTage: 540 },
+  "55310": { name: "Olivenöl 0,75 l", klasse: "B", proWoche: 12, haltbarTage: 540 },
+  "61902": { name: "Katzenstreu 10 l", klasse: "B", proWoche: 14, haltbarTage: null },
+  "72450": { name: "Druckerpapier A4", klasse: "B", proWoche: 9, haltbarTage: null },
+  "66871": { name: "Haferflocken 500 g", klasse: "B", proWoche: 11, haltbarTage: 300 },
+  "90412": { name: "Schrauben M8", klasse: "C", proWoche: 2, haltbarTage: null },
+  "33015": { name: "Ersatzfilter", klasse: "C", proWoche: 3, haltbarTage: null },
+  "47720": { name: "Gartenerde 40 l", klasse: "C", proWoche: 1, haltbarTage: null },
+  "58100": { name: "Weihnachtsdeko", klasse: "C", proWoche: 1, haltbarTage: null },
 };
 // Welche Lieferung in welchem Gang eingelagert wird (Tor beim Gang).
 export const ZONE = { "3": "A" };
@@ -33,24 +36,24 @@ const iso = t => new Date(t).toISOString().slice(0, 10);
 
 // Fester Bestand in Gang A, Feld 04–06 (wie auf den Etiketten). alter_min = vor wie vielen Minuten eingelagert.
 const SZENARIO = [
-  { id: "LE-008", platz: "A-04-1-1", artikel: "40218-11", hoehe: 1.80, alter_min: 1500, lieferung: "1", mhdTage: 210 },
-  { id: "LE-009", platz: "A-04-1-3", artikel: "30777-04", hoehe: 1.65, alter_min: 1480, lieferung: "1" },
-  { id: "LE-013", platz: "A-05-2-1", artikel: "55310-02", hoehe: 1.40, alter_min: 1400, lieferung: "1", mhdTage: 320 },
-  { id: "LE-014", platz: "A-05-1-2", artikel: "61902-03", hoehe: 1.90, alter_min: 1380, lieferung: "1" },
-  { id: "LE-015", platz: "A-06-3-2", artikel: "88120-07", hoehe: 1.20, alter_min: 1300, lieferung: "1", mhdTage: 600 },
-  { id: "LE-018", platz: "A-04-4-1", artikel: "72450-01", hoehe: 0.85, alter_min: 1450, lieferung: "1" },
-  { id: "LE-016", platz: "A-06-1-1", artikel: "40218-11", hoehe: 1.75, alter_min: 150, lieferung: "2", mhdTage: 330 },
-  { id: "LE-017", platz: "A-06-2-3", artikel: "30777-04", hoehe: 1.30, alter_min: 120, lieferung: "2" },
-  { id: "LE-019", platz: "A-05-4-1", artikel: "72450-01", hoehe: 0.80, alter_min: 95, lieferung: "2" },
-  { id: "LE-020", platz: "A-04-4-2", artikel: "72450-01", hoehe: 0.95, alter_min: 80, lieferung: "2" },
-  { id: "LE-021", platz: "A-04-3-3", artikel: "55310-02", hoehe: 1.10, alter_min: 70, lieferung: "2", mhdTage: 480 },
+  { id: "LE-008", platz: "A-04-1-1", artikel: "40218", hoehe: 1.80, alter_min: 1500, lieferung: "1", mhdTage: 210 },
+  { id: "LE-009", platz: "A-04-1-3", artikel: "30777", hoehe: 1.65, alter_min: 1480, lieferung: "1" },
+  { id: "LE-013", platz: "A-05-2-1", artikel: "55310", hoehe: 1.40, alter_min: 1400, lieferung: "1", mhdTage: 320 },
+  { id: "LE-014", platz: "A-05-1-2", artikel: "61902", hoehe: 1.90, alter_min: 1380, lieferung: "1" },
+  { id: "LE-015", platz: "A-06-3-2", artikel: "88120", hoehe: 1.20, alter_min: 1300, lieferung: "1", mhdTage: 600 },
+  { id: "LE-018", platz: "A-04-4-1", artikel: "72450", hoehe: 0.85, alter_min: 1450, lieferung: "1" },
+  { id: "LE-016", platz: "A-06-1-1", artikel: "40218", hoehe: 1.75, alter_min: 150, lieferung: "2", mhdTage: 330 },
+  { id: "LE-017", platz: "A-06-2-3", artikel: "30777", hoehe: 1.30, alter_min: 120, lieferung: "2" },
+  { id: "LE-019", platz: "A-05-4-1", artikel: "72450", hoehe: 0.80, alter_min: 95, lieferung: "2" },
+  { id: "LE-020", platz: "A-04-4-2", artikel: "72450", hoehe: 0.95, alter_min: 80, lieferung: "2" },
+  { id: "LE-021", platz: "A-04-3-3", artikel: "55310", hoehe: 1.10, alter_min: 70, lieferung: "2", mhdTage: 480 },
 ];
 // Lieferung 3: wartet auf Einlagerung
 const ERWARTET = [
-  { id: "LE-022", artikel: "88120-07", hoehe: 1.34, mhdTage: 690 },
-  { id: "LE-023", artikel: "61902-03", hoehe: 1.85 },
-  { id: "LE-024", artikel: "72450-01", hoehe: 0.90 },
-  { id: "LE-025", artikel: "55310-02", hoehe: 1.20, mhdTage: 500 },
+  { id: "LE-022", artikel: "88120", hoehe: 1.34, mhdTage: 690 },
+  { id: "LE-023", artikel: "61902", hoehe: 1.85 },
+  { id: "LE-024", artikel: "72450", hoehe: 0.90 },
+  { id: "LE-025", artikel: "55310", hoehe: 1.20, mhdTage: 500 },
 ];
 
 function zufall(seed) { // mulberry32

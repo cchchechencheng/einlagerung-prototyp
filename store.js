@@ -2,7 +2,7 @@
 //   lokal   – nur dieses Gerät (localStorage)
 //   geteilt – Supabase, alle Geräte live verbunden
 // Projekt-URL und Schlüssel stehen NICHT im Code: sie werden auf jedem Gerät einmal eingegeben.
-import { PLAETZE, PALETTEN, MHD } from "./daten.js";
+import { PLAETZE, PALETTEN, MHD, DATENSTAND } from "./daten.js";
 
 const KEY = "einlagerung-v1";
 const CFG = "einlagerung-verbindung";
@@ -42,9 +42,9 @@ function openLocal() {
   try {
     const s = JSON.parse(localStorage.getItem(KEY));
     // Nur übernehmen, wenn das gespeicherte Lager dasselbe Layout hat wie die aktuellen Testdaten.
-    if (s && s.slots && s.pallets && Array.isArray(s.events) && Object.keys(s.slots).length === PLAETZE.length) replaceState(state, s);
+    if (s && s.slots && s.pallets && Array.isArray(s.events) && s.datenstand === DATENSTAND) replaceState(state, s);
   } catch (e) { /* leer */ }
-  const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* privat */ } };
+  const persist = () => { try { localStorage.setItem(KEY, JSON.stringify({ ...state, datenstand: DATENSTAND })); } catch (e) { /* privat */ } };
   persist();
   return {
     mode: "lokal", device: DEVICE, state,
