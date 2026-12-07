@@ -97,15 +97,22 @@ function onPallet(v) {
   buzz();
   H.pid = p.id; H.note = "";
   log("palette", p.id, null, "gescannt");
-  if (p.status === "unterwegs" && p.geplant) { commit(); return go("gehe"); }
+  if (p.status === "unterwegs" && p.geplant && p.hoehe != null) { commit(); return go("gehe"); }
   p.status = "erfasst"; commit();
   go("hoehe");
 }
 function confirmHeight(hgt) {
   const p = S.pallets[H.pid]; if (!p) return go("aufgaben");
   if (hgt == null || hgt <= 0 || hgt > 3) { H.err = "Bitte eine Höhe zwischen 0,1 und 3 m eingeben."; return render(); }
-  if (p.geplant && S.slots[p.geplant] && S.slots[p.geplant].reserviert === p.id) S.slots[p.geplant].reserviert = null;
   p.hoehe = hgt;
+  const vorher = p.geplant && S.slots[p.geplant];
+  // Vom Leitstand vorläufig übernommener Platz bleibt, wenn die gemessene Höhe passt.
+  if (vorher && vorher.reserviert === p.id && !vorher.belegt && vorher.hmax >= hgt) {
+    p.status = "unterwegs"; p.grund = (p.grund ? p.grund + "; " : "") + "Höhe gemessen: passt, vorläufiger Platz bestätigt";
+    log("hoehe", p.id, vorher.code, fmtM(hgt) + " bestätigt, vorläufiger Platz passt");
+    commit(); return go("gehe");
+  }
+  if (vorher && vorher.reserviert === p.id) vorher.reserviert = null;
   const v = vorschlag(S.slots, S.pallets, p);
   const slot = v && S.slots[v.code];
   if (!slot) { p.status = "problem"; p.hinweis = "Kein passender Platz frei"; log("hoehe", p.id, null, "kein Platz frei für " + fmtM(hgt)); commit(); H.err = "Kein passender Platz frei."; return render(); }

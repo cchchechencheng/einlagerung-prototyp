@@ -27,6 +27,18 @@ export const ARTIKEL = {
   "47720": { name: "Gartenerde 40 l", klasse: "C", proWoche: 1, haltbarTage: null },
   "58100": { name: "Weihnachtsdeko", klasse: "C", proWoche: 1, haltbarTage: null },
 };
+// Anlieferungen: Mandant und Kanal je Lieferung (erfunden).
+export const LIEFERUNGEN = {
+  "1": { mandant: "Mandant A", kanal: "B2B", ankunft: "gestern" },
+  "2": { mandant: "Mandant A", kanal: "gemischt", ankunft: "heute früh" },
+  "3": { mandant: "Mandant B", kanal: "B2B", ankunft: "heute" },
+};
+// Stück je Palette: aus der Palettennummer abgeleitet (fester Wert, ohne den übrigen Zufall zu verschieben).
+export function stueck(id) {
+  let x = 0; for (const c of String(id)) x = (x * 31 + c.charCodeAt(0)) >>> 0;
+  return 12 + (x % 9) * 6;
+}
+
 // Welche Lieferung in welchem Gang eingelagert wird (Tor beim Gang).
 export const ZONE = { "3": "A" };
 

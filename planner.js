@@ -50,17 +50,20 @@ export function bewerten(slot, p, grp) {
 }
 
 // p: Palette (artikel, hoehe/hoehe_erwartet, lieferung, mhd). exclude: Platzcodes, die nicht in Frage kommen.
-export function vorschlag(slots, pallets, p, exclude = []) {
+// Liefert die n besten Plätze, beste zuerst.
+export function vorschlaege(slots, pallets, p, n = 2, exclude = []) {
   const zone = ZONE[p.lieferung] || null;
   const grp = gruppen(slots, pallets);
-  let best = null;
+  const alle = [];
   for (const s of Object.values(slots)) {
-    if (s.belegt || s.reserviert || exclude.includes(s.code)) continue;
+    if (s.belegt || (s.reserviert && s.reserviert !== p.id) || exclude.includes(s.code)) continue;
     if (zone && s.gang !== zone) continue;
     const b = bewerten(s, p, grp);
-    if (!b) continue;
-    if (!best || b.punkte > best.punkte + 1e-9 || (Math.abs(b.punkte - best.punkte) < 1e-9 && s.code < best.code)) best = { code: s.code, ...b };
+    if (b) alle.push({ code: s.code, ...b });
   }
-  if (best && zone) best.gruende.unshift(`Lieferung ${p.lieferung} wird in Gang ${zone} eingelagert`);
-  return best;
+  alle.sort((a, b) => b.punkte - a.punkte || (a.code < b.code ? -1 : 1));
+  const top = alle.slice(0, n);
+  if (zone) top.forEach(v => v.gruende.unshift(`Lieferung ${p.lieferung} wird in Gang ${zone} eingelagert`));
+  return top;
 }
+export function vorschlag(slots, pallets, p, exclude = []) { return vorschlaege(slots, pallets, p, 1, exclude)[0] || null; }
