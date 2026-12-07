@@ -1,0 +1,12 @@
+# Keine Schlüssel, Tokens oder lokale Konfiguration ins Repo
+.env
+.env.*
+*.key
+*.pem
+*_key*
+*-key*
+*token*
+secrets/
+config.local.*
+node_modules/
+.DS_Store
