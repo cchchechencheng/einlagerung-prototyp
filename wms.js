@@ -2,9 +2,15 @@ import { open, getConfig, setConfig } from "./store.js";
 import { downloadCsv } from "./export.js";
 import { ARTIKEL, LIEFERUNGEN } from "./daten.js";
 import { theme, toggleTheme } from "./theme.js";
+import { regal3d } from "./regal3d.js";
 
 const app = document.getElementById("app");
-const V = { filter: null, sel: null, selSlot: null, banner: "", connErr: "", gang: "A", scrollTo: null, mode: "sn", connOpen: false, page: "einlagerung", mandant: "alle", q: "", navOpen: { Wareneingang: true, Lager: true } };
+// Zuletzt gewählte Regalansicht (Vorderansicht oder 3D) bleibt auf diesem Gerät gemerkt.
+function merkeAnsicht(v) {
+  try { if (v) localStorage.setItem("einlagerung-ansicht", v); else return localStorage.getItem("einlagerung-ansicht") === "3d" ? "3d" : "vorn"; } catch (e) { /* ohne Speicher: Vorderansicht */ }
+  return v || "vorn";
+}
+const V = { filter: null, sel: null, selSlot: null, banner: "", connErr: "", gang: "A", scrollTo: null, mode: "sn", connOpen: false, page: "einlagerung", mandant: "alle", q: "", navOpen: { Wareneingang: true, Lager: true }, ansicht: merkeAnsicht() };
 const store = await open(() => render(), e => { V.banner = "Verbindungsproblem: " + ((e && (e.message || e.code)) || "unbekannt"); render(); });
 const S = store.state;
 
@@ -40,7 +46,8 @@ function pills(p) {
   return out;
 }
 
-function deskCell(s) {
+// Was ein Fach zeigt: gleiche Angaben für die Vorderansicht (Zelle mit Text) und die 3D-Ansicht (Quader).
+function zelle(s) {
   const selP = V.sel && S.pallets[V.sel];
   const isSel = (selP && (selP.geplant === s.code || selP.gescannt === s.code)) || V.selSlot === s.code;
   // Im Regal steht die SN (was liegt hier); die Palettennummer steht im Hinweis und in den Details.
@@ -59,12 +66,27 @@ function deskCell(s) {
   if (isSel) cls += " sel";
   const wer = p => p ? "SN " + (p.artikel || "–") + ", Palette " + p.id : "";
   const label = s.code + ": " + (s.belegt ? (s.belegt === "unbekannt" ? "belegt, Palette unbekannt" : "belegt, " + wer(pb)) : s.reserviert ? "reserviert, " + wer(pr) : "frei") + (s.pruefen ? ", prüfen" : "") + ", Fachhöhe " + fmtM(s.hmax);
-  return h("button", { class: cls, id: "c-" + s.code, title: label, "aria-label": label, onclick: () => {
-    if (s.belegt && s.belegt !== "unbekannt") { V.sel = s.belegt; V.selSlot = null; }
-    else if (s.reserviert) { V.sel = s.reserviert; V.selSlot = null; }
-    else { V.sel = null; V.selSlot = s.code; }
-    render();
-  } }, h("span", { class: "cell-main", text: main }), sub ? h("span", { class: "cell-sub", text: sub }) : null);
+  return { cls, main, sub, label, isSel, p0 };
+}
+function fachWaehlen(s) {
+  if (s.belegt && s.belegt !== "unbekannt") { V.sel = s.belegt; V.selSlot = null; }
+  else if (s.reserviert) { V.sel = s.reserviert; V.selSlot = null; }
+  else { V.sel = null; V.selSlot = s.code; }
+  render();
+}
+function deskCell(s) {
+  const z = zelle(s);
+  return h("button", { class: z.cls, id: "c-" + s.code, title: z.label, "aria-label": z.label, onclick: () => fachWaehlen(s) },
+    h("span", { class: "cell-main", text: z.main }), z.sub ? h("span", { class: "cell-sub", text: z.sub }) : null);
+}
+// 3D: je Fach Farbe (wie die Zelle), Höhe der Palette und Zustand
+function regal3dDaten(gang) {
+  return { gang, onPick: code => { const s = S.slots[code]; if (s) fachWaehlen(s); },
+    faecher: slots().filter(s => s.gang === gang).map(s => {
+      const z = zelle(s), p = z.p0;
+      const hoehe = p ? (p.hoehe != null ? p.hoehe : p.hoehe_erwartet) : s.belegt ? s.hmax * 0.7 : null;
+      return { code: s.code, feld: s.feld, ebene: s.ebene, pos: s.pos, hmax: s.hmax, cls: z.cls, label: z.label, hoehe, belegt: !!s.belegt, res: !s.belegt && !!s.reserviert, chk: !!s.pruefen, sel: z.isSel };
+    }) };
 }
 function gangList() {
   const gaenge = [...new Set(slots().map(s => s.gang))].sort();
@@ -101,6 +123,10 @@ function legend() {
   if (V.mode === "umschlag") return h("div", { class: "legend" }, h("span", null, h("i", { class: "u-A" }), "A schnell"), h("span", null, h("i", { class: "u-B" }), "B mittel"), h("span", null, h("i", { class: "u-C" }), "C langsam"), base);
   if (V.mode === "mhd") return h("div", { class: "legend" }, h("span", null, h("i", { class: "h-krit" }), "unter 30 Tage"), h("span", null, h("i", { class: "h-bald" }), "unter 90 Tage"), h("span", null, h("i", { class: "h-ok" }), "länger"), h("span", null, h("i", { class: "h-none" }), "ohne MHD"), base);
   return h("div", { class: "legend" }, h("span", null, h("i", { class: "occ" }), "belegt (SN)"), base);
+}
+function ansichtSwitch() {
+  const opts = [["vorn", "Vorderansicht"], ["3d", "3D"]];
+  return h("div", { class: "seg", role: "group", "aria-label": "Ansicht des Regals" }, opts.map(([k, l]) => h("button", { "aria-pressed": String(V.ansicht === k), onclick: () => { V.ansicht = merkeAnsicht(k); render(); } }, l)));
 }
 function modeSwitch() {
   const opts = [["sn", "SN"], ["umschlag", "Umschlag"], ["mhd", "Haltbarkeit"]];
@@ -249,9 +275,9 @@ function einlagerungPage() {
 }
 function regalZone() {
   return h("div", { class: "zone zone-regal" },
-    h("div", { class: "pane-head" }, h("h2", { text: "Regal Gang " + V.gang }), modeSwitch()),
+    h("div", { class: "pane-head" }, h("div", { class: "head-left" }, h("h2", { text: "Regal Gang " + V.gang }), ansichtSwitch()), modeSwitch()),
     legend(),
-    h("div", { class: "lager" }, gangList(), h("div", { class: "regal-wrap" }, regal(V.gang))));
+    h("div", { class: "lager" }, gangList(), h("div", { class: "regal-wrap" }, V.ansicht === "3d" ? regal3d(regal3dDaten(V.gang)) : regal(V.gang))));
 }
 function regalPage() {
   return h("div", { class: "workspace single" },

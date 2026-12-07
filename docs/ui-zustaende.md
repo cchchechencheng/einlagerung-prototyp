@@ -15,6 +15,8 @@ Haupt-Knopf (schwarz): Hover etwas heller (`--ink-hover`). Gesperrt: graue Fläc
 
 **Ausnahme Regalzellen:** Dort trägt die Fläche schon Daten (belegt, Umschlag, MHD). Darum ist „gewählt“ dort ein 3 px Rahmen in Textfarbe, keine Fläche. Hover ist ein 1 px Rahmen.
 
+**Regal in 3D:** dieselben Zustände, als Linien um den Quader. Hover: dünne Linie um das Fach in Grau. Gewählt: 3 px Linie um das Fach in Textfarbe. Prüfen: 3 px Linie in Warnfarbe. Reserviert: durchscheinender Quader mit 2 px Linie. Die Fläche des Quaders trägt dieselbe Farbe wie die Zelle in der Vorderansicht.
+
 Farben sind nur Graustufen; Farbe bleibt den Daten vorbehalten (Ebenenfarben, Umschlag, Haltbarkeit, Warnung).
 
 ## Maße und Abstände
