@@ -98,9 +98,20 @@ async function openShared(cfg, onRemote, onError) {
       sentEvents++;
       onRemote("ereignisse");
     })
-    .on("postgres_changes", { event: "DELETE", schema: "public", table: "ereignisse" }, () => { onRemote("ereignisse"); })
+    .on("postgres_changes", { event: "DELETE", schema: "public", table: "ereignisse" }, () => { resync(); })
     .on("postgres_changes", { event: "*", schema: "public", table: "sitzung" }, ({ new: n }) => { if (n && n.id === "hand") { state.session = n; onRemote("sitzung"); } })
-    .subscribe();
+    // Live-Updates greifen erst ein, zwei Sekunden nach dem Verbinden: danach einmal alles neu laden.
+    .subscribe(status => { if (status === "SUBSCRIBED") setTimeout(resync, 2500); });
+
+  // Alles neu laden (nach dem Verbinden, nach Zurücksetzen auf einem anderen Gerät, wenn das Handy wieder aufwacht).
+  let resyncTimer = null;
+  function resync() {
+    clearTimeout(resyncTimer);
+    resyncTimer = setTimeout(async () => {
+      try { await queue; await loadAll(); onRemote("alle"); } catch (e) { onError(e); }
+    }, 300);
+  }
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) resync(); });
 
   let queue = Promise.resolve();
   async function flush() {
