@@ -51,10 +51,10 @@ def page_pallets(pals):
         draw_bars(d, (W - bw) // 2, y0 + 330, p["barcode"], mod, cellh - 520)
         d.text((W // 2, y0 + cellh - 150), p["barcode"], font=font(44, False), fill="black", anchor="mm")
     return im
-def page_tafel(slots, feld):
+def page_tafel(slots, feld, zeichen=True):
     W, H = 3508, 2480; im = Image.new("RGB", (W, H), "white"); d = ImageDraw.Draw(im)
     d.text((120, 90), f"Gang A  Feld {feld:02d}", font=font(80), fill="black")
-    d.text((120, 200), "Farbe = Ebene (Zahl im Zeichen)   Form = Fach: Dreieck 1, Kreis 2, Quadrat 3", font=font(42, False), fill=(90,90,90))
+    d.text((120, 200), "Farbe = Ebene (Zahl im Zeichen)   Form = Fach: Dreieck 1, Kreis 2, Quadrat 3" if zeichen else "Version A: nur Platzcode", font=font(42, False), fill=(90,90,90))
     ss = [s for s in slots if s["feld"] == feld]
     top, left, gw, gh = 300, 120, (W - 240) // 3, (H - 380) // 4
     for s in ss:
@@ -62,15 +62,21 @@ def page_tafel(slots, feld):
         x0, y0 = left + c * gw, top + r * gh
         d.rectangle([x0 + 10, y0 + 10, x0 + gw - 10, y0 + gh - 10], outline=(228,228,228), width=2)
         d.text((x0 + 40, y0 + 60), s["code"], font=font(72), fill="black")
-        mark(d, x0 + gw - 220, y0 + 22, 180, s["pos"], s["ebene"])
+        if zeichen: mark(d, x0 + gw - 220, y0 + 22, 180, s["pos"], s["ebene"])
         mod = 6; bw = bars_width(s["barcode"], mod)
         bx = x0 + (gw - bw) // 2
         draw_bars(d, bx, y0 + 215, s["barcode"], mod, gh - 270)
         d.text((bx + bw // 2, y0 + gh - 32), s["barcode"], font=font(28, False), fill="black", anchor="mm")
     return im
 start = json.load(open(sys.argv[1]))
+out = sys.argv[2] if len(sys.argv) > 2 else "."
 pals = [p for p in start["paletten"] if p["status"] == "erwartet"]
-pages = [page_pallets(pals)] + [page_tafel(start["plaetze"], f) for f in (4, 5, 6)]
-pages[0].save(sys.argv[2], save_all=True, append_images=pages[1:], resolution=DPI)
-for i, pg in enumerate(pages): pg.convert("L").save(f"p{i}.png"); pg.resize((pg.width//3, pg.height//3)).save(f"c{i}.png"); pg.save(f"f{i}.png")
-print("ok", len(pages), [code128b("A-04-4-3")[:12]])
+p_pal = page_pallets(pals)
+p_a = [page_tafel(start["plaetze"], f, zeichen=False) for f in (4, 5, 6)]
+p_b = [page_tafel(start["plaetze"], f, zeichen=True) for f in (4, 5, 6)]
+p_pal.save(out + "/Palettenetiketten.pdf", resolution=DPI)
+p_a[0].save(out + "/Platzcodes-A-nur-Text.pdf", save_all=True, append_images=p_a[1:], resolution=DPI)
+p_b[0].save(out + "/Platzcodes-B-Farbe-Form.pdf", save_all=True, append_images=p_b[1:], resolution=DPI)
+for i, pg in enumerate(p_a): pg.convert("L").save(f"{out}/a{i}.png"); pg.resize((pg.width//3, pg.height//3)).save(f"{out}/ca{i}.png")
+for i, pg in enumerate(p_b): pg.convert("L").save(f"{out}/b{i}.png"); pg.resize((pg.width//3, pg.height//3)).save(f"{out}/cb{i}.png")
+print("ok")
