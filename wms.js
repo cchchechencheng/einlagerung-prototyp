@@ -4,7 +4,7 @@ import { ARTIKEL, LIEFERUNGEN } from "./daten.js";
 import { theme, toggleTheme } from "./theme.js";
 
 const app = document.getElementById("app");
-const V = { filter: null, sel: null, selSlot: null, banner: "", connErr: "", gang: "A", scrollTo: null, mode: "sn", connOpen: false, page: "einlagerung", mandant: "alle", q: "" };
+const V = { filter: null, sel: null, selSlot: null, banner: "", connErr: "", gang: "A", scrollTo: null, mode: "sn", connOpen: false, page: "einlagerung", mandant: "alle", q: "", navOpen: { Wareneingang: true, Lager: true } };
 const store = await open(() => render(), e => { V.banner = "Verbindungsproblem: " + ((e && (e.message || e.code)) || "unbekannt"); render(); });
 const S = store.state;
 
@@ -178,11 +178,16 @@ const NAV = [
   { gruppe: "Stammdaten", items: [["artikel", "Artikel (SN)", false], ["plaetze", "Lagerplätze", false]] },
 ];
 function sidenav() {
-  return h("nav", { class: "sidenav", "aria-label": "Bereiche" }, NAV.map(g => h("div", { class: "nav-group" },
-    h("div", { class: "nav-title", text: g.gruppe }),
-    g.items.map(([k, l, aktiv]) => aktiv
-      ? h("button", { class: "nav-item" + (V.page === k ? " on" : ""), "aria-current": V.page === k ? "page" : null, onclick: () => { V.page = k; render(); } }, l)
-      : h("span", { class: "nav-item off", title: "Nicht Teil des Prototyps", "aria-disabled": "true" }, l)))));
+  return h("nav", { class: "sidenav", "aria-label": "Bereiche" }, NAV.map(g => {
+    const gebaut = g.items.some(([, , aktiv]) => aktiv);
+    const offen = V.navOpen[g.gruppe] ?? g.items.some(([k]) => k === V.page);
+    return h("div", { class: "nav-group" + (gebaut ? "" : " off") },
+      h("button", { class: "nav-l1", "aria-expanded": String(!!offen), onclick: () => { V.navOpen[g.gruppe] = !offen; render(); } },
+        h("span", { class: "chev", "aria-hidden": "true", text: offen ? "▾" : "▸" }), g.gruppe),
+      offen ? h("div", { class: "nav-l2" }, g.items.map(([k, l, aktiv]) => aktiv
+        ? h("button", { class: "nav-item" + (V.page === k ? " on" : ""), "aria-current": V.page === k ? "page" : null, onclick: () => { V.page = k; render(); } }, l)
+        : h("span", { class: "nav-item off", title: "Nicht Teil des Prototyps", "aria-disabled": "true" }, l))) : null);
+  }));
 }
 const mandantVon = p => (p.lieferung && LIEFERUNGEN[p.lieferung] && LIEFERUNGEN[p.lieferung].mandant) || null;
 function topbar(handTxt) {
