@@ -41,13 +41,12 @@ def mark(d, x, y, size, pos, ebene):
     d.text((x + size/2, cy), str(ebene), font=font(int(size*0.42)), fill=txt, anchor="mm")
 def page_pallets(pals):
     W, H = 2480, 3508; im = Image.new("RGB", (W, H), "white"); d = ImageDraw.Draw(im)
-    d.text((150, 120), "Palettenetiketten (Testdaten, Lieferung 3)", font=font(46, False), fill=(90,90,90))
+    d.text((150, 120), "Palettenetiketten (Testdaten)", font=font(46, False), fill=(90,90,90))
     cellh = (H - 300) // len(pals)
     for i, p in enumerate(pals):
         y0 = 250 + i * cellh
         d.rectangle([150, y0, W - 150, y0 + cellh - 60], outline=(160,160,160), width=4)
-        d.text((230, y0 + 50), p["id"], font=font(150), fill="black")
-        d.text((230, y0 + 230), "Artikel " + p["artikel"] + "   Höhe ca. " + str(p["hoehe_erwartet"]).replace(".", ",") + " m", font=font(48, False), fill=(60,60,60))
+        d.text((230, y0 + 60), p["id"], font=font(150), fill="black")
         mod = 7; bw = bars_width(p["barcode"], mod)
         draw_bars(d, (W - bw) // 2, y0 + 330, p["barcode"], mod, cellh - 520)
         d.text((W // 2, y0 + cellh - 150), p["barcode"], font=font(44, False), fill="black", anchor="mm")
