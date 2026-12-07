@@ -6,6 +6,7 @@ import { PLAETZE, PALETTEN, MHD, DATENSTAND } from "./daten.js";
 
 const KEY = "einlagerung-v1";
 const CFG = "einlagerung-verbindung";
+const FOTO = "einlagerung-foto-";
 const DEVICE = (() => { try { let d = localStorage.getItem("einlagerung-geraet"); if (!d) { d = Math.random().toString(36).slice(2, 8); localStorage.setItem("einlagerung-geraet", d); } return d; } catch (e) { return "x"; } })();
 
 const SLOT_F = ["code", "gang", "feld", "ebene", "pos", "hmax", "barcode", "belegt", "reserviert", "pruefen"];
@@ -49,8 +50,15 @@ function openLocal() {
   return {
     mode: "lokal", device: DEVICE, state,
     commit: persist,
-    async reset() { replaceState(state, fresh()); persist(); },
+    async reset() {
+      replaceState(state, fresh()); persist();
+      try { for (const k of Object.keys(localStorage)) if (k.startsWith(FOTO)) localStorage.removeItem(k); } catch (e) { /* egal */ }
+    },
     setSession(o) { state.session = { ...o, ts: Date.now() }; },
+    // Fotos der Höhenmessung: ohne Verbindung nur auf diesem Gerät, und ohne KI-Schätzung.
+    async fotoSpeichern(palette, foto) { try { localStorage.setItem(FOTO + palette, JSON.stringify({ ...foto, ts: Date.now() })); } catch (e) { /* Speicher voll: Foto entfällt */ } },
+    async fotoLaden(palette) { try { return JSON.parse(localStorage.getItem(FOTO + palette)) || null; } catch (e) { return null; } },
+    async hoeheSchaetzen() { return { ok: false, fehler: "nicht_verbunden", text: "Nicht verbunden: ohne Schätzung." }; },
     close() {},
   };
 }
@@ -161,7 +169,34 @@ async function openShared(cfg, onRemote, onError) {
       const r5 = await sb.from("sitzung").upsert({ id: "hand", schritt: "aufgaben", palette: null, ziel: null, hinweis: "", ts: Date.now() });
       const bad = [r1, r2, r3, r4, r5].find(r => r && r.error);
       if (bad) onError(bad.error);
+      await sb.from("fotos").delete().neq("palette", ""); // fehlt die Tabelle noch, ist das kein Fehler für den Rest
       await loadAll();
+    },
+    // Foto der Höhenmessung (klein) samt Schätzung. Eigene Tabelle, nicht in den Live-Updates: der Rechner holt es bei Bedarf.
+    async fotoSpeichern(palette, foto) {
+      const r = await sb.from("fotos").upsert({ palette, bild: foto.bild || null, hoehe_ki: foto.hoehe_ki ?? null, grund: foto.grund || "", sicher: foto.sicher || "", modell: foto.modell || "", ts: Date.now() });
+      return !r.error;
+    },
+    async fotoLaden(palette) {
+      const r = await sb.from("fotos").select("bild,hoehe_ki,grund,sicher,modell,ts").eq("palette", palette).maybeSingle();
+      return r.error || !r.data ? null : { ...r.data, hoehe_ki: num(r.data.hoehe_ki) };
+    },
+    // Fragt die Hintergrundfunktion "hoehe" (dort liegt der KI-Schlüssel). Liefert immer ein Objekt mit ok und, wenn nicht ok, einem Text.
+    async hoeheSchaetzen(anfrage) {
+      const ctl = new AbortController(), uhr = setTimeout(() => ctl.abort(), 45000);
+      try {
+        const r = await fetch(cfg.url + "/functions/v1/hoehe", { method: "POST", signal: ctl.signal,
+          headers: { "Content-Type": "application/json", apikey: cfg.key, Authorization: "Bearer " + cfg.key }, body: JSON.stringify(anfrage) });
+        let j = null; try { j = await r.json(); } catch (e) { /* keine JSON-Antwort */ }
+        if (j && typeof j.ok === "boolean") return j;
+        if (r.status === 404) return { ok: false, fehler: "keine_funktion", text: "In Supabase gibt es die Funktion „hoehe“ noch nicht." };
+        if (r.status === 401 || r.status === 403) return { ok: false, fehler: "jwt", text: "Supabase lehnt den Aufruf ab: bei der Funktion „hoehe“ die Einstellung „Verify JWT“ ausschalten." };
+        return { ok: false, fehler: "http", text: "Die Funktion antwortet mit Fehler " + r.status + "." };
+      } catch (e) {
+        // Fehlt die Funktion oder blockt Supabase den Aufruf, sieht das im Browser wie ein Netzfehler aus: darum der Hinweis für die Testseite.
+        return e && e.name === "AbortError" ? { ok: false, fehler: "zeit", text: "Die Schätzung hat zu lange gedauert." }
+          : { ok: false, fehler: "netz", text: "Die Schätzung ist nicht erreichbar.", hilfe: "In Supabase prüfen: Gibt es die Funktion „hoehe“, und ist bei ihr „Verify JWT“ ausgeschaltet?" };
+      } finally { clearTimeout(uhr); }
     },
     setSession(o) { sb.from("sitzung").upsert({ id: "hand", schritt: o.schritt, palette: o.palette || null, ziel: o.ziel || null, hinweis: o.hinweis || "", ts: Date.now() }).then(r => { if (r.error) onError(r.error); }); },
     close() { try { sb.removeChannel(channel); } catch (e) { /* egal */ } },

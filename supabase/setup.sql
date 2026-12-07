@@ -6,10 +6,12 @@ create table if not exists plaetze (code text primary key, gang text, feld int, 
 create table if not exists paletten (id text primary key, barcode text, artikel text, hoehe_erwartet numeric, hoehe numeric, status text, geplant text, gescannt text, lieferung text, ts bigint, pruefen boolean default false, hinweis text default '', grund text default '');
 create table if not exists ereignisse (id bigint generated always as identity primary key, ts bigint, typ text, palette text, platz text, ergebnis text, geraet text);
 create table if not exists sitzung (id text primary key, schritt text, palette text, ziel text, hinweis text, ts bigint);
+-- Foto der Höhenmessung (klein, als Text) und was die KI geschätzt hat. Nicht in den Live-Updates.
+create table if not exists fotos (palette text primary key, bild text, hoehe_ki numeric, grund text, sicher text, modell text, ts bigint);
 
 -- Für die Web-API freigeben (falls beim Anlegen nicht automatisch passiert)
 grant usage on schema public to anon, authenticated;
-grant select, insert, update, delete on plaetze, paletten, ereignisse, sitzung to anon, authenticated;
+grant select, insert, update, delete on plaetze, paletten, ereignisse, sitzung, fotos to anon, authenticated;
 grant usage, select on all sequences in schema public to anon, authenticated;
 
 -- Prototyp mit Testdaten: wer den Projektschlüssel hat, darf lesen und schreiben.
@@ -17,6 +19,7 @@ alter table plaetze enable row level security;
 alter table paletten enable row level security;
 alter table ereignisse enable row level security;
 alter table sitzung enable row level security;
+alter table fotos enable row level security;
 drop policy if exists prototyp_alles on plaetze;
 create policy prototyp_alles on plaetze for all to anon, authenticated using (true) with check (true);
 drop policy if exists prototyp_alles on paletten;
@@ -25,6 +28,8 @@ drop policy if exists prototyp_alles on ereignisse;
 create policy prototyp_alles on ereignisse for all to anon, authenticated using (true) with check (true);
 drop policy if exists prototyp_alles on sitzung;
 create policy prototyp_alles on sitzung for all to anon, authenticated using (true) with check (true);
+drop policy if exists prototyp_alles on fotos;
+create policy prototyp_alles on fotos for all to anon, authenticated using (true) with check (true);
 
 -- Live-Updates an alle offenen Geräte
 do $$ begin
@@ -35,7 +40,7 @@ do $$ begin
 end $$;
 
 -- Startdaten
-delete from ereignisse; delete from sitzung; delete from paletten; delete from plaetze;
+delete from ereignisse; delete from sitzung; delete from paletten; delete from plaetze; delete from fotos;
 insert into plaetze (code,gang,feld,ebene,pos,hmax,barcode,belegt) values
 ('A-01-1-1','A',1,1,1,2,'A-01-1-1','LE-1001'),
 ('A-01-1-2','A',1,1,2,2,'A-01-1-2','LE-1002'),

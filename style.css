@@ -442,3 +442,10 @@ summary:focus-visible {
 .btn.primary:active:not(:disabled) { background: var(--ink-hover); }
 .btn:focus-visible, .link:focus-visible, .cand-row:focus-visible, .chip:focus-visible, .field:focus-visible, summary:focus-visible, .back:focus-visible, .conn-mini:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .btn:disabled { opacity: 1; color: var(--faint); background: var(--soft); border-color: var(--soft); cursor: default; }
+
+/* ===== Foto der Höhenmessung ===== */
+.foto-bild { display: block; width: 100%; max-height: 42vh; object-fit: contain; border-radius: 12px; background: var(--soft); }
+.links { flex-wrap: wrap; gap: var(--s1) var(--s5); }
+.datei-wahl { position: relative; display: inline-block; cursor: pointer; }
+.datei { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.datei-wahl:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }

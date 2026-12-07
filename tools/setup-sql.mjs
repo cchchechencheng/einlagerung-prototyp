@@ -11,18 +11,21 @@ create table if not exists plaetze (code text primary key, gang text, feld int, 
 create table if not exists paletten (id text primary key, barcode text, artikel text, hoehe_erwartet numeric, hoehe numeric, status text, geplant text, gescannt text, lieferung text, ts bigint, pruefen boolean default false, hinweis text default '', grund text default '');
 create table if not exists ereignisse (id bigint generated always as identity primary key, ts bigint, typ text, palette text, platz text, ergebnis text, geraet text);
 create table if not exists sitzung (id text primary key, schritt text, palette text, ziel text, hinweis text, ts bigint);
+-- Foto der Höhenmessung (klein, als Text) und was die KI geschätzt hat. Nicht in den Live-Updates.
+create table if not exists fotos (palette text primary key, bild text, hoehe_ki numeric, grund text, sicher text, modell text, ts bigint);
 
 -- Für die Web-API freigeben (falls beim Anlegen nicht automatisch passiert)
 grant usage on schema public to anon, authenticated;
-grant select, insert, update, delete on plaetze, paletten, ereignisse, sitzung to anon, authenticated;
+grant select, insert, update, delete on plaetze, paletten, ereignisse, sitzung, fotos to anon, authenticated;
 grant usage, select on all sequences in schema public to anon, authenticated;
 
 -- Prototyp mit Testdaten: wer den Projektschlüssel hat, darf lesen und schreiben.
 alter table plaetze enable row level security;
 alter table paletten enable row level security;
 alter table ereignisse enable row level security;
-alter table sitzung enable row level security;`);
-for (const t of ["plaetze", "paletten", "ereignisse", "sitzung"]) {
+alter table sitzung enable row level security;
+alter table fotos enable row level security;`);
+for (const t of ["plaetze", "paletten", "ereignisse", "sitzung", "fotos"]) {
   out.push(`drop policy if exists prototyp_alles on ${t};`);
   out.push(`create policy prototyp_alles on ${t} for all to anon, authenticated using (true) with check (true);`);
 }
@@ -36,7 +39,7 @@ do $$ begin
 end $$;
 
 -- Startdaten
-delete from ereignisse; delete from sitzung; delete from paletten; delete from plaetze;`);
+delete from ereignisse; delete from sitzung; delete from paletten; delete from plaetze; delete from fotos;`);
 for (let i = 0; i < PLAETZE.length; i += 200) {
   const rows = PLAETZE.slice(i, i + 200).map(p => "(" + [p.code, p.gang, p.feld, p.ebene, p.pos, p.hmax, p.barcode, p.belegt].map(q).join(",") + ")");
   out.push("insert into plaetze (code,gang,feld,ebene,pos,hmax,barcode,belegt) values\n" + rows.join(",\n") + ";");

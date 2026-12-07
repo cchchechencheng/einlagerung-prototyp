@@ -298,3 +298,8 @@ tr.trow:focus-visible td { outline: none; }
 .regal-grid .cell.aus { opacity: .36; }
 .regal-grid .cell.kand { box-shadow: inset 0 0 0 1px var(--muted); }
 .regal-grid .cell.kand:hover { box-shadow: inset 0 0 0 2px var(--fg); }
+
+/* Foto vom Handheld in den Details: füllt das Feld, die bestätigte Höhe steht darauf */
+.det .foto.mit { position: relative; padding: 0; overflow: hidden; }
+.det .foto.mit img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.det .foto.mit b { position: absolute; left: var(--s2); bottom: var(--s2); background: var(--panel); border-radius: var(--r-item); padding: 2px var(--s2); font-size: 16px; }

@@ -1,5 +1,6 @@
 import { open, getConfig, setConfig } from "./store.js";
-import { Scanner } from "./camera.js";
+import { Scanner, verkleinern } from "./camera.js";
+import { ARTIKEL } from "./daten.js";
 import { analyzeMark, SHAPE_NAMES } from "./mark.js";
 import { vorschlag } from "./planner.js";
 import { theme, toggleTheme } from "./theme.js";
@@ -7,7 +8,9 @@ import { downloadCsv } from "./export.js";
 
 const app = document.getElementById("app");
 const H = { step: "aufgaben", pid: null, err: "", note: "", cands: [], b: null, edit: false, confirmReset: false, banner: "" };
-const camStep = () => H.step === "palette" || H.step === "platz";
+// Solange ein Livebild läuft, wird bei Änderungen von außen nicht neu gezeichnet (das Bild würde neu starten).
+const camStep = () => H.step === "palette" || H.step === "platz" || (H.step === "hoehe" && H.foto && H.foto.phase === "kamera");
+const kameraMoeglich = () => !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
 // Platz, der dem Menschen am Handheld gerade gezeigt wird. Ändert das Büro ihn, muss das auffallen.
 let zielGezeigt = null;
 function fernAenderung() {
@@ -111,12 +114,41 @@ function onPallet(v) {
   log("palette", p.id, null, "gescannt");
   if (p.status === "unterwegs" && p.geplant && p.hoehe != null) { commit(); return go("gehe"); }
   p.status = "erfasst"; commit();
+  H.foto = { phase: kameraMoeglich() ? "kamera" : "ohne", bild: null, klein: null, est: null, hinweis: "" };
   go("hoehe");
 }
+// Foto ist da (aus der Kamera oder aus einer Datei): verkleinern, zur Schätzung schicken, Ergebnis zeigen.
+async function fotoAuswerten(bild) {
+  const p = S.pallets[H.pid]; if (!p || !bild) return;
+  const lauf = H.foto = { phase: "sende", bild, klein: null, est: null, hinweis: "" };
+  H.edit = false; H.err = ""; render();
+  try { lauf.klein = await verkleinern(bild, 640, 0.7); } catch (e) { lauf.klein = null; }
+  const art = ARTIKEL[p.artikel] || {};
+  const r = await store.hoeheSchaetzen({ bild: bild.replace(/^data:image\/jpeg;base64,/, ""), artikel: p.artikel || "", name: art.name || "" });
+  if (H.foto !== lauf || lauf.abbruch || H.step !== "hoehe") return; // inzwischen abgebrochen oder weitergegangen
+  if (r && r.ok && r.hoehe != null) lauf.est = r;
+  else lauf.hinweis = r && r.ok ? "Auf dem Foto war keine Höhe zu erkennen." + (r.grund ? " " + r.grund : "") : (r && r.text) || "Die Schätzung ist fehlgeschlagen.";
+  lauf.phase = "fertig"; render();
+}
+function fotoAufnehmen() {
+  const bild = scanner && scanner.ready ? scanner.still(1280, 0.82) : null;
+  if (!bild) { H.err = "Die Kamera liefert noch kein Bild."; return render(); }
+  stopCam(); buzz();
+  fotoAuswerten(bild);
+}
+function fotoNeu() { stopCam(); H.foto = { phase: kameraMoeglich() ? "kamera" : "ohne", bild: null, klein: null, est: null, hinweis: "" }; H.edit = false; H.err = ""; render(); }
 function confirmHeight(hgt) {
   const p = S.pallets[H.pid]; if (!p) return go("aufgaben");
   if (hgt == null || hgt <= 0 || hgt > 3) { H.err = "Bitte eine Höhe zwischen 0,1 und 3 m eingeben."; return render(); }
   p.hoehe = hgt;
+  // Foto und Schätzung festhalten: das Büro sieht beides in den Details, das Protokoll zeigt Schätzung und bestätigten Wert.
+  const f = H.foto;
+  if (f && f.klein) {
+    const e = f.est;
+    store.fotoSpeichern(p.id, { bild: f.klein, hoehe_ki: e ? e.hoehe : null, grund: e ? e.grund : "", sicher: e ? e.sicher : "", modell: e ? e.modell : "" });
+    log("foto", p.id, null, e ? "geschätzt " + fmtM(e.hoehe) + " (" + e.sicher + "), bestätigt " + fmtM(hgt) : "ohne Schätzung, bestätigt " + fmtM(hgt));
+  }
+  H.foto = null;
   const vorher = p.geplant && S.slots[p.geplant];
   // Vom Leitstand vorläufig übernommener Platz bleibt, wenn die gemessene Höhe passt.
   if (vorher && vorher.reserviert === p.id && !vorher.belegt && vorher.hmax >= hgt) {
@@ -194,8 +226,9 @@ function stopCam() {
 async function startCam(video, mode) {
   scanner = new Scanner(video);
   camState = { mode, codeAt: 0, markAt: 0, firstCodeAt: 0, lastWrong: "", lastWrongAt: 0, lastMarkWrongAt: 0 };
-  try { await scanner.start(); camOn = true; loop(); }
+  try { await scanner.start(); camOn = true; if (mode !== "foto") loop(); }
   catch (e) {
+    if (mode === "foto") { if (H.step === "hoehe" && H.foto && H.foto.phase === "kamera") { H.foto.phase = "ohne"; H.foto.hinweis = "Kamera nicht verfügbar. Im Browser die Kamera erlauben oder ein Foto aus einer Datei wählen."; render(); } return; }
     const box = document.querySelector(".cam-hint");
     if (box) box.textContent = "Kamera nicht verfügbar. Im Browser die Kamera erlauben oder den Code eintippen.";
     const cam = document.querySelector(".cam"); if (cam) cam.classList.add("off");
@@ -291,6 +324,18 @@ function camView(mode, target) {
   setTimeout(() => startCam(video, mode), 0);
   return cam;
 }
+function fotoCam() {
+  const video = h("video", { class: "cam-video", playsinline: true, muted: true, autoplay: true });
+  const cam = h("div", { class: "cam" }, video, h("div", { class: "cam-hint", text: "Ganze Palette ins Bild: Boden und Oberkante." }));
+  setTimeout(() => startCam(video, "foto"), 0);
+  return cam;
+}
+// Foto aus einer Datei: für Geräte ohne Livebild und zum Ausprobieren am Rechner.
+function fotoDatei(text) {
+  const inp = h("input", { type: "file", accept: "image/*", capture: "environment", class: "datei", "aria-label": text,
+    onchange: async e => { const d = e.target.files && e.target.files[0]; if (!d) return; try { stopCam(); fotoAuswerten(await verkleinern(d, 1280, 0.82)); } catch (x) { H.err = "Dieses Bild lässt sich nicht lesen."; render(); } } });
+  return h("label", { class: "link datei-wahl" }, text, inp);
+}
 function rackMap(gang, marks) {
   const all = slots().filter(s => s.gang === gang);
   const onE = new Set(), onF = new Set();
@@ -335,7 +380,7 @@ function view() {
       h("p", { class: "muted", text: store.mode === "geteilt" ? "Verbunden: alle Geräte sehen dieselben Daten." : "Nicht verbunden: Daten nur auf diesem Gerät." }),
       h("p", { class: "muted", text: "Projekt-URL und Schlüssel aus Supabase. Sie bleiben nur auf diesem Gerät gespeichert." }),
       h("input", { type: "text", id: "cfg-url", class: "field", placeholder: "https://….supabase.co", value: cfg.url || "", autocomplete: "off", spellcheck: "false" }),
-      h("input", { type: "password", id: "cfg-key", class: "field", placeholder: "anon key", value: cfg.key || "", autocomplete: "off" }),
+      h("input", { type: "password", id: "cfg-key", class: "field", placeholder: "Schlüssel", value: cfg.key || "", autocomplete: "off" }),
       store.mode === "geteilt" ? h("button", { class: "link warn", onclick: () => { setConfig(null); location.reload(); } }, "Trennen: nur noch dieses Gerät") : null,
       err,
       h("div", { class: "tools" },
@@ -343,24 +388,56 @@ function view() {
         H.confirmReset
           ? h("span", { class: "row" }, h("button", { class: "link warn", onclick: async () => { H.confirmReset = false; await store.reset(); go("aufgaben"); } }, "Ja, alles zurücksetzen"), h("button", { class: "link", onclick: () => { H.confirmReset = false; render(); } }, "Abbrechen"))
           : h("button", { class: "link", onclick: () => { H.confirmReset = true; render(); } }, "Testdaten zurücksetzen"),
-        h("button", { class: "link", onclick: () => { toggleTheme(); render(); } }, theme() === "dark" ? "Hell anzeigen" : "Dunkel anzeigen"))
+        h("button", { class: "link", onclick: () => { toggleTheme(); render(); } }, theme() === "dark" ? "Hell anzeigen" : "Dunkel anzeigen"),
+        // Prüft, ob die Höhenschätzung im Hintergrund eingerichtet ist (kostet nichts)
+        h("button", { class: "link", id: "ki-probe", onclick: async () => {
+          H.probe = "Wird geprüft …"; render();
+          const r = await store.hoeheSchaetzen({ probe: true });
+          H.probe = r.ok ? (r.schluessel ? "Höhenschätzung bereit (" + r.modell + ")." : "Funktion erreichbar, aber in Supabase ist noch kein KI-Schlüssel hinterlegt.") : r.text + (r.hilfe ? " " + r.hilfe : "");
+          if (H.step === "verbindung") render();
+        } }, "Höhenschätzung prüfen"),
+        H.probe ? h("p", { class: "note", role: "status", text: H.probe }) : null)
     ], h("button", { class: "btn primary block", onclick: () => {
       const url = document.getElementById("cfg-url").value.trim(), key = document.getElementById("cfg-key").value.trim();
-      if (!/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/.test(url) || key.length < 20) { H.err = "Bitte eine Projekt-URL wie https://abcd.supabase.co und den anon key eintragen."; return render(); }
+      if (!/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/.test(url) || key.length < 20) { H.err = "Bitte eine Projekt-URL wie https://abcd.supabase.co und den Schlüssel eintragen."; return render(); }
       setConfig({ url: url.replace(/\/$/, ""), key }); location.reload();
     } }, "Speichern und verbinden"));
   }
   if (st === "palette") return screen("Palette", () => go("aufgaben"), [camView("palette"), err, manualEntry("m-pal", onPallet)]);
   if (!p) { H.step = "aufgaben"; return view(); }
   if (st === "hoehe") {
-    const est = p.hoehe != null ? p.hoehe : p.hoehe_erwartet;
-    return screen("Höhe", () => go("palette"), [
+    const F = H.foto || (H.foto = { phase: "ohne", bild: null, klein: null, est: null, hinweis: "" });
+    const zurueck = () => { stopCam(); H.foto = null; go("palette"); };
+    // 1. Livebild: Foto aufnehmen
+    if (F.phase === "kamera") return screen("Höhe", zurueck, [
+      h("p", { class: "muted", text: p.id }), fotoCam(), err
+    ], [h("button", { class: "btn primary block", id: "foto-los", onclick: fotoAufnehmen }, "Foto aufnehmen"),
+        h("button", { class: "link", id: "foto-ohne", onclick: () => { stopCam(); F.phase = "ohne"; render(); } }, "Ohne Foto weiter")]);
+    // 2. Foto ist unterwegs zur Schätzung
+    if (F.phase === "sende") return screen("Höhe", zurueck, [
       h("p", { class: "muted", text: p.id }),
-      h("div", { class: "foto", text: "Foto" }),
-      H.edit ? h("div", { class: "row" }, h("input", { type: "text", id: "hoehe-in", class: "field", inputmode: "decimal", value: est != null ? String(est).replace(".", ",") : "" }), h("span", { class: "muted", text: "m" }))
-             : [h("div", { class: "big", text: "≈ " + fmtM(est) }), h("button", { class: "link", onclick: () => { H.edit = true; render(); } }, "Korrigieren")],
+      h("img", { class: "foto-bild", src: F.bild, alt: "Aufgenommenes Foto der Palette" }),
+      h("p", { class: "note", role: "status", text: "Höhe wird geschätzt …" })
+    ], [h("button", { class: "btn primary block", disabled: true }, "Stimmt"),
+        h("button", { class: "link", onclick: () => { F.abbruch = true; F.phase = "fertig"; F.hinweis = "Ohne Schätzung weiter."; render(); } }, "Nicht warten")]);
+    // 3. Ergebnis (geschätzt) oder ohne Schätzung (dann die erwartete Höhe vom Lieferschein)
+    const e = F.est, erwartet = p.hoehe_erwartet;
+    const wert = e ? e.hoehe : (p.hoehe != null ? p.hoehe : erwartet);
+    return screen("Höhe", zurueck, [
+      h("p", { class: "muted", text: p.id }),
+      F.bild ? h("img", { class: "foto-bild", src: F.bild, alt: "Aufgenommenes Foto der Palette" }) : null,
+      H.edit ? h("div", { class: "row" }, h("input", { type: "text", id: "hoehe-in", class: "field", inputmode: "decimal", value: wert != null ? String(wert).replace(".", ",") : "" }), h("span", { class: "muted", text: "m" }))
+             : h("div", { class: "big", text: "≈ " + fmtM(wert) }),
+      e ? [h("p", { class: "note", text: e.grund }),
+           e.sicher === "niedrig" || !e.palette ? h("p", { class: "err", text: "Unsichere Schätzung: bitte prüfen." }) : null,
+           erwartet != null && Math.abs(e.hoehe - erwartet) > 0.15 ? h("p", { class: "note", text: "Lieferschein: " + fmtM(erwartet) }) : null]
+        : [F.hinweis ? h("p", { class: "note", text: F.hinweis }) : null, h("p", { class: "note", text: "Höhe laut Lieferschein." })],
+      h("div", { class: "row links" },
+        H.edit ? null : h("button", { class: "link", onclick: () => { H.edit = true; render(); } }, "Korrigieren"),
+        kameraMoeglich() ? h("button", { class: "link", id: "foto-neu", onclick: fotoNeu }, F.bild ? "Neu aufnehmen" : "Foto aufnehmen") : null,
+        fotoDatei("Foto aus Datei")),
       err
-    ], h("button", { class: "btn primary block", onclick: () => confirmHeight(H.edit ? parseM(document.getElementById("hoehe-in").value) : est) }, "Stimmt"));
+    ], h("button", { class: "btn primary block", onclick: () => confirmHeight(H.edit ? parseM(document.getElementById("hoehe-in").value) : wert) }, "Stimmt"));
   }
   if (st === "gehe") {
     const s = S.slots[p.geplant];

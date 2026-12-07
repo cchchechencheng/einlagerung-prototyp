@@ -78,8 +78,37 @@ export class Scanner {
     } catch (e) { return null; }
   }
 
+  // Standbild vom ganzen Kamerabild als JPEG (data-URL); die längste Seite hat höchstens maxSide Pixel.
+  still(maxSide = 1280, quality = 0.82) {
+    const v = this.video;
+    if (!v.videoWidth) return null;
+    const sc = Math.min(1, maxSide / Math.max(v.videoWidth, v.videoHeight));
+    const c = document.createElement("canvas");
+    c.width = Math.round(v.videoWidth * sc); c.height = Math.round(v.videoHeight * sc);
+    c.getContext("2d").drawImage(v, 0, 0, c.width, c.height);
+    return c.toDataURL("image/jpeg", quality);
+  }
+
   pixels(rect, size) {
     const c = this.grab(rect, size || 96, this.small);
     return c.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, c.width, c.height);
   }
+}
+
+// Ein Bild (data-URL oder Datei) auf höchstens maxSide Pixel bringen und als JPEG (data-URL) zurückgeben.
+export function verkleinern(quelle, maxSide = 640, quality = 0.7) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const url = typeof quelle === "string" ? quelle : URL.createObjectURL(quelle);
+    img.onload = () => {
+      const sc = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement("canvas");
+      c.width = Math.max(1, Math.round(img.naturalWidth * sc)); c.height = Math.max(1, Math.round(img.naturalHeight * sc));
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      if (typeof quelle !== "string") URL.revokeObjectURL(url);
+      resolve(c.toDataURL("image/jpeg", quality));
+    };
+    img.onerror = () => { if (typeof quelle !== "string") URL.revokeObjectURL(url); reject(new Error("bild")); };
+    img.src = url;
+  });
 }

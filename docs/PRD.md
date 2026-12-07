@@ -136,6 +136,15 @@
   - "Warum hier"里记"Vom Büro zugewiesen"，以及规则本来会选哪一格。流水里记一条 `zugewiesen`。
 - 已经入库的托不能这样改：换位要有人去搬，那是另一种任务（Umlagerung），原型里没做。
 
+**拍照估高度（12/7 加）**
+- 手持 Höhe 这一步：实时取景 → "Foto aufnehmen" → 照片发给后台 → 回来一个估的高度和一句它怎么看出来的 → 工人点 "Stimmt" 或 "Korrigieren"。也能 "Neu aufnehmen"，或者从文件选一张（电脑上试用这个）。
+- 估不出来、没联网、后台没配好：照样能走，屏上写原因，高度先用送货单上的预期值。估的值和送货单差 15 cm 以上，会把送货单的值也写出来。
+- **AI 的 key 不进网页。** 网页只把照片递给 Supabase 的后台函数 `hoehe`（`supabase/functions/hoehe/index.ts`），key 放在 Supabase 的 Secrets 里。函数只认带着项目 key 的请求。
+- 模型：默认 `claude-opus-5-5`，在 Secrets 里加 `HOEHE_MODELL` 可以换（比如 `claude-sonnet-5-5`、`claude-haiku-5-5`）。
+- 给模型的参照：欧标托盘 1,20 × 0,80 m、木托高 0,144 m；让它数层数、注意俯拍会显矮。返回固定格式：高度、层数、有没有看到托盘、把握（hoch / mittel / niedrig）、一句理由。
+- 照片（缩小到 640 px）和 AI 估的值存在 `fotos` 表，电脑端选中这一托时才去取，详情里能看到照片、AI 估的、人确认的。流水里记一条 `foto`。
+- 后台要点三下才通：建 `fotos` 表（`supabase/fotos.sql`）、建函数并关掉 Verify JWT、填 `ANTHROPIC_API_KEY`。手持测试页有 "Höhenschätzung prüfen"，不花钱，告诉你卡在哪一步。
+
 ## 6. 分工
 
 - **自己写**：架构、`camera.js`、`mark.js`、状态机、规则。

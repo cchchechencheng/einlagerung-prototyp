@@ -202,14 +202,16 @@ function detail() {
   const p = V.sel && S.pallets[V.sel];
   if (!p) return h("div", { class: "det empty" }, h("p", { class: "muted", text: "Palette links in der Liste oder im Regal anklicken." }));
   const art = ARTIKEL[p.artikel] || {};
+  const foto = fotoVon(p);
   return h("div", { class: "det" },
-    h("div", { class: "foto" }, h("span", { text: "Foto vom Handheld" }), h("b", { text: p.hoehe != null ? "≈ " + fmtM(p.hoehe) : "–" })),
+    h("div", { class: "foto" + (foto ? " mit" : "") }, foto ? h("img", { src: foto.bild, alt: "Foto der Palette vom Handheld" }) : h("span", { text: "Foto vom Handheld" }), h("b", { text: p.hoehe != null ? "≈ " + fmtM(p.hoehe) : "–" })),
     h("div", { class: "det-main" },
       h("div", { class: "pane-head" }, h("div", null, h("h2", { text: "SN " + (p.artikel || "–") }), h("p", { class: "muted sub", text: (art.name || "") + (art.name ? ", " : "") + "Palette " + p.id })), h("div", null, pills(p))),
       h("dl", { class: "detail" },
         h("dt", { text: "Umschlag" }), h("dd", { text: art.klasse ? art.klasse + ", etwa " + art.proWoche + " Paletten pro Woche" : "–" }),
         h("dt", { text: "MHD" }), h("dd", { text: p.mhd ? datum(p.mhd) + ", noch " + tage(p.mhd) + " Tage" : "ohne MHD" }),
         h("dt", { text: "Höhe" }), h("dd", { text: p.hoehe != null ? fmtM(p.hoehe) + ", am Handheld bestätigt" : fmtM(p.hoehe_erwartet) + ", erwartet" }),
+        foto && foto.hoehe_ki != null ? [h("dt", { text: "Foto" }), h("dd", { text: "geschätzt " + fmtM(foto.hoehe_ki) + (foto.grund ? ": " + foto.grund : "") })] : null,
         h("dt", { text: "Platz" }), h("dd", { text: p.gescannt ? p.gescannt + (p.pruefen ? ", vermutet" : ", gescannt") : p.geplant ? p.geplant + ", geplant" : "–" }),
         p.grund ? [h("dt", { text: "Warum hier" }), h("dd", null, h("ul", { class: "why" }, p.grund.split("; ").map(g => h("li", { text: g }))))] : null,
         p.hinweis ? [h("dt", { text: "Hinweis" }), h("dd", { text: p.hinweis })] : null),
@@ -227,6 +229,25 @@ function detail() {
         } }, p.geplant ? "Platz ändern" : "Platz von Hand wählen") : null) : null));
 }
 function log(typ, palette, platz, ergebnis) { S.events.push({ ts: Date.now(), typ, palette, platz, ergebnis }); }
+// Foto der Höhenmessung vom Handheld: wird erst geholt, wenn die Palette gewählt ist, und neu, wenn sich Höhe oder Status ändern.
+const fotos = {};
+function fotoVon(p) {
+  const stand = (p.hoehe == null ? "" : p.hoehe) + "|" + p.status;
+  const alt = fotos[p.id];
+  if (!alt || alt.stand !== stand) {
+    const e = fotos[p.id] = { stand, foto: alt ? alt.foto : null };
+    const holen = nochmal => store.fotoLaden(p.id).then(f => {
+      if (fotos[p.id] !== e) return;
+      if (!f && nochmal && p.hoehe != null) return setTimeout(() => holen(false), 2500); // das Foto kommt manchmal kurz nach der Höhe an
+      const neu = JSON.stringify(f) !== JSON.stringify(e.foto);
+      e.foto = f;
+      if (neu && V.sel === p.id) render();
+    }).catch(() => {});
+    holen(true);
+  }
+  const f = fotos[p.id].foto;
+  return f && typeof f.bild === "string" && f.bild.startsWith("data:image/") ? f : null;
+}
 
 // Testzugang: klein oben rechts, nur zum Einrichten. Gehört nicht zur gezeigten Oberfläche.
 function connectButton() {
