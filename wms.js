@@ -179,15 +179,20 @@ const NAV = [
 ];
 function sidenav() {
   return h("nav", { class: "sidenav", "aria-label": "Bereiche" }, NAV.map(g => {
-    const gebaut = g.items.some(([, , aktiv]) => aktiv);
     const offen = V.navOpen[g.gruppe] ?? g.items.some(([k]) => k === V.page);
-    return h("div", { class: "nav-group" + (gebaut ? "" : " off") },
+    return h("div", { class: "nav-group" },
       h("button", { class: "nav-l1", "aria-expanded": String(!!offen), onclick: () => { V.navOpen[g.gruppe] = !offen; render(); } },
         h("span", { class: "chev", "aria-hidden": "true", text: offen ? "▾" : "▸" }), g.gruppe),
-      offen ? h("div", { class: "nav-l2" }, g.items.map(([k, l, aktiv]) => aktiv
-        ? h("button", { class: "nav-item" + (V.page === k ? " on" : ""), "aria-current": V.page === k ? "page" : null, onclick: () => { V.page = k; render(); } }, l)
-        : h("span", { class: "nav-item off", title: "Nicht Teil des Prototyps", "aria-disabled": "true" }, l))) : null);
+      offen ? h("div", { class: "nav-l2" }, g.items.map(([k, l]) =>
+        h("button", { class: "nav-item" + (V.page === k ? " on" : ""), "aria-current": V.page === k ? "page" : null, onclick: () => { V.page = k; render(); } }, l))) : null);
   }));
+}
+function leerSeite() {
+  const name = (NAV.flatMap(g => g.items).find(([k]) => k === V.page) || [, V.page])[1];
+  return h("div", { class: "workspace single" }, h("section", { class: "col-right" }, h("div", { class: "zone leer-seite" },
+    h("h1", { text: name }),
+    h("p", { class: "muted", text: "Dieser Bereich ist im Prototyp nicht ausgearbeitet." }),
+    h("button", { class: "btn", onclick: () => { V.page = "einlagerung"; render(); } }, "Zur Einlagerung"))));
 }
 const mandantVon = p => (p.lieferung && LIEFERUNGEN[p.lieferung] && LIEFERUNGEN[p.lieferung].mandant) || null;
 function topbar(handTxt) {
@@ -261,7 +266,7 @@ function view() {
   return h("div", { class: "app" },
     topbar(handTxt),
     V.banner ? h("p", { class: "banner flat", text: V.banner }) : null,
-    h("div", { class: "shell" }, sidenav(), h("main", { class: "content" }, V.page === "regal" ? regalPage() : einlagerungPage())));
+    h("div", { class: "shell" }, sidenav(), h("main", { class: "content" }, V.page === "regal" ? regalPage() : V.page === "einlagerung" ? einlagerungPage() : leerSeite())));
 }
 function render() {
   const old = document.getElementById("regal-scroll");
