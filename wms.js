@@ -2,7 +2,7 @@ import { open, getConfig, setConfig } from "./store.js";
 import { downloadCsv } from "./export.js";
 
 const app = document.getElementById("app");
-const V = { filter: null, sel: null, selSlot: null, banner: "", connErr: "" };
+const V = { filter: null, sel: null, selSlot: null, banner: "", connErr: "", gang: "A", scrollTo: null };
 const store = await open(() => render(), e => { V.banner = "Verbindungsproblem: " + ((e && (e.message || e.code)) || "unbekannt"); render(); });
 const S = store.state;
 
@@ -41,30 +41,58 @@ function pills(p) {
 function deskCell(s) {
   const selP = V.sel && S.pallets[V.sel];
   const isSel = (selP && (selP.geplant === s.code || selP.gescannt === s.code)) || V.selSlot === s.code;
-  let cls = "cell", txt = "";
-  if (s.belegt) { cls += " occ"; txt = s.belegt === "unbekannt" ? "?" : s.belegt; }
-  else if (s.reserviert) { cls += " res"; txt = "→ " + s.reserviert; }
-  if (s.pruefen) cls += " chk";
+  let cls = "cell", main = "", sub = "";
+  if (s.belegt) { cls += " occ"; main = s.belegt === "unbekannt" ? "unbekannt" : s.belegt; }
+  else if (s.reserviert) { cls += " res"; main = s.reserviert; sub = "reserviert"; }
+  if (s.pruefen) { cls += " chk"; sub = "prüfen"; }
   if (isSel) cls += " sel";
-  const title = s.code + (s.belegt ? ", belegt: " + s.belegt : s.reserviert ? ", reserviert für " + s.reserviert : ", frei") + ", Fach " + fmtM(s.hmax);
-  return h("button", { class: cls, title, "aria-label": title, onclick: () => {
+  const label = s.code + ": " + (s.belegt ? (s.belegt === "unbekannt" ? "belegt, Palette unbekannt" : "belegt mit " + s.belegt) : s.reserviert ? "reserviert für " + s.reserviert : "frei") + (s.pruefen ? ", prüfen" : "") + ", Fachhöhe " + fmtM(s.hmax);
+  return h("button", { class: cls, id: "c-" + s.code, title: label, "aria-label": label, onclick: () => {
     if (s.belegt && s.belegt !== "unbekannt") { V.sel = s.belegt; V.selSlot = null; }
     else if (s.reserviert) { V.sel = s.reserviert; V.selSlot = null; }
     else { V.sel = null; V.selSlot = s.code; }
     render();
-  } }, txt);
+  } }, h("span", { class: "cell-main", text: main }), sub ? h("span", { class: "cell-sub", text: sub }) : null);
 }
-function rack(gang) {
+function gangList() {
+  const gaenge = [...new Set(slots().map(s => s.gang))].sort();
+  return h("nav", { class: "gaenge", "aria-label": "Gänge" }, gaenge.map(g => {
+    const ss = slots().filter(s => s.gang === g);
+    const occ = ss.filter(s => s.belegt).length;
+    const busy = ss.some(s => s.reserviert || s.pruefen);
+    return h("button", { class: "gang" + (V.gang === g ? " on" : ""), "aria-pressed": String(V.gang === g), "aria-label": "Gang " + g + ", " + occ + " von " + ss.length + " Plätzen belegt" + (busy ? ", offene Vorgänge" : ""), onclick: () => { V.gang = g; V.scrollTo = null; render(); } },
+      h("b", { text: g }), h("span", { class: "gang-occ", text: occ + " / " + ss.length }),
+      h("span", { class: "gang-bar" }, h("i", { style: "width:" + Math.round(occ / ss.length * 100) + "%" })),
+      busy ? h("span", { class: "gang-dot" }) : null);
+  }));
+}
+function regal(gang) {
   const ss = slots().filter(s => s.gang === gang);
   const felder = [...new Set(ss.map(s => s.feld))].sort((a, b) => a - b);
   const ebenen = [...new Set(ss.map(s => s.ebene))].sort((a, b) => b - a);
   const posn = [...new Set(ss.map(s => s.pos))].sort((a, b) => a - b);
-  return h("div", { class: "rack desk" },
-    h("div", { class: "rack-gang", text: "Gang " + gang }),
-    ebenen.map(e => h("div", { class: "rack-row" },
-      h("div", { class: "rack-lab on" }, h("i", { style: "background:" + COL[e] }), String(e)),
-      felder.map(f => h("div", { class: "rack-feld" }, posn.map(pn => { const s = ss.find(x => x.feld === f && x.ebene === e && x.pos === pn); return s ? deskCell(s) : h("div", { class: "cell" }); }))))),
-    h("div", { class: "rack-foot" }, h("span"), felder.map(f => h("span", { class: "on", text: String(f).padStart(2, "0") }))));
+  const by = Object.fromEntries(ss.map(s => [s.feld + "-" + s.ebene + "-" + s.pos, s]));
+  return h("div", { class: "regal-scroll", id: "regal-scroll", tabindex: "0", "aria-label": "Regal Gang " + gang + ", seitlich scrollen" },
+    h("div", { class: "regal-grid", style: "grid-template-columns: 76px repeat(" + felder.length + ", max-content)" },
+      h("div", { class: "rg-corner" }),
+      felder.map(f => h("div", { class: "rg-feld", text: "Feld " + String(f).padStart(2, "0") })),
+      ebenen.map(e => [
+        h("div", { class: "rg-lab" }, h("i", { style: "background:" + COL[e] }), h("span", { text: "Ebene" }), h("b", { text: String(e) })),
+        felder.map(f => h("div", { class: "rg-fach" }, posn.map(pn => { const s = by[f + "-" + e + "-" + pn]; return s ? deskCell(s) : h("div", { class: "cell" }); })))
+      ])));
+}
+function legend() {
+  return h("div", { class: "legend" },
+    h("span", null, h("i", { class: "occ" }), "belegt"),
+    h("span", null, h("i", { class: "res" }), "reserviert"),
+    h("span", null, h("i", { class: "chk" }), "prüfen"),
+    h("span", null, h("i", { class: "free" }), "frei"));
+}
+function selectPallet(id) {
+  V.sel = id; V.selSlot = null;
+  const p = S.pallets[id]; const code = p && (p.gescannt || p.geplant);
+  if (code && S.slots[code]) { V.gang = S.slots[code].gang; V.scrollTo = code; }
+  render();
 }
 
 function detail() {
@@ -122,7 +150,6 @@ function view() {
   if (V.filter !== "alle") rows = rows.filter(p => p.lieferung === V.filter);
   const order = { problem: 0, erfasst: 1, unterwegs: 2, erwartet: 3, eingelagert: 4 };
   rows.sort((a, b) => (b.pruefen ? 1 : 0) - (a.pruefen ? 1 : 0) || (order[a.status] ?? 9) - (order[b.status] ?? 9) || a.id.localeCompare(b.id));
-  const gangs = [...new Set(slots().map(s => s.gang))].sort();
   const events = [...S.events].sort((a, b) => b.ts - a.ts).slice(0, 60);
   return h("div", { class: "desk" },
     h("header", { class: "topbar" },
@@ -131,6 +158,9 @@ function view() {
       h("div", { class: "live" }, h("span", { class: "dot" + (store.mode === "geteilt" ? " on" : "") }), h("span", { class: "muted", text: "Handheld:" }), h("b", { text: handTxt }), sess && sess.ts ? h("span", { class: "faint", text: fmtT(sess.ts) }) : null)),
     V.banner ? h("p", { class: "banner", text: V.banner }) : null,
     store.mode === "lokal" ? connect() : null,
+    h("section", { class: "pane" },
+      h("div", { class: "pane-head" }, h("h2", { text: "Lager" }), legend()),
+      h("div", { class: "lager" }, gangList(), h("div", { class: "regal-wrap" }, h("h3", { text: "Gang " + V.gang }), regal(V.gang)))),
     h("div", { class: "grid2" },
       h("section", { class: "pane" },
         h("div", { class: "pane-head" }, h("h2", { text: "Paletten" }),
@@ -138,16 +168,27 @@ function view() {
             h("button", { "aria-pressed": String(V.filter === "alle"), onclick: () => { V.filter = "alle"; render(); } }, "Alle"))),
         h("div", { class: "tablewrap" }, h("table", null,
           h("thead", null, h("tr", null, ["Palette", "Artikel", "Höhe", "Platz", "Status"].map(t => h("th", { text: t })))),
-          h("tbody", null, rows.length ? rows.map(p => h("tr", { class: "row" + (V.sel === p.id ? " sel" : ""), onclick: () => { V.sel = p.id; V.selSlot = null; render(); } },
+          h("tbody", null, rows.length ? rows.map(p => h("tr", { class: "row" + (V.sel === p.id ? " sel" : ""), onclick: () => selectPallet(p.id) },
             h("td", { text: p.id }), h("td", { text: p.artikel || "" }),
             h("td", null, p.hoehe != null ? fmtM(p.hoehe) : h("span", { class: "faint", text: fmtM(p.hoehe_erwartet) })),
             h("td", { text: p.gescannt || p.geplant || "–" }), h("td", null, pills(p))))
             : h("tr", null, h("td", { colspan: "5", class: "muted", text: "Keine Paletten." })))))),
-      h("div", { class: "stack" }, h("section", { class: "pane" }, h("h2", { text: "Regal" }), gangs.map(rack)), detail())),
+      detail()),
     h("section", { class: "pane" },
       h("div", { class: "pane-head" }, h("h2", { text: "Protokoll" }), h("button", { class: "btn", onclick: () => downloadCsv(S.events) }, "Als CSV exportieren")),
       h("div", { class: "log" }, events.length ? events.map(e => h("div", null, h("time", { text: fmtT(e.ts) }), h("span", { text: [e.palette, e.platz, e.ergebnis].filter(Boolean).join("  ") }), h("span", { class: "faint", text: e.typ })))
         : h("p", { class: "muted", text: "Noch nichts passiert." }))));
 }
-function render() { app.replaceChildren(view()); }
+function render() {
+  const old = document.getElementById("regal-scroll");
+  const keep = old ? { left: old.scrollLeft, gang: old.getAttribute("aria-label") } : null;
+  app.replaceChildren(view());
+  const sc = document.getElementById("regal-scroll");
+  if (!sc) return;
+  if (V.scrollTo) {
+    const cell = document.getElementById("c-" + V.scrollTo);
+    if (cell) sc.scrollLeft = Math.max(0, cell.offsetLeft - sc.clientWidth / 2 + cell.offsetWidth / 2);
+    V.scrollTo = null;
+  } else if (keep && keep.gang === sc.getAttribute("aria-label")) sc.scrollLeft = keep.left;
+}
 render();

@@ -271,12 +271,20 @@ function camView(mode, target) {
   return cam;
 }
 function rackMap(gang, marks) {
-  const ss = slots().filter(s => s.gang === gang);
+  const all = slots().filter(s => s.gang === gang);
+  const onE = new Set(), onF = new Set();
+  Object.keys(marks).forEach(c => { const s = S.slots[c]; if (s) { onE.add(s.ebene); onF.add(s.feld); } });
+  // Auf dem Handy nur die Felder rund um die markierten Plätze zeigen (mindestens drei).
+  const alleFelder = [...new Set(all.map(s => s.feld))].sort((a, b) => a - b);
+  let lo = Math.min(...onF) - 1, hi = Math.max(...onF) + 1;
+  if (!isFinite(lo)) { lo = alleFelder[0]; hi = alleFelder[2]; }
+  while (hi - lo < 2) { if (lo > alleFelder[0]) lo--; else hi++; }
+  if (lo < alleFelder[0]) { hi += alleFelder[0] - lo; lo = alleFelder[0]; }
+  if (hi > alleFelder[alleFelder.length - 1]) { lo = Math.max(alleFelder[0], lo - (hi - alleFelder[alleFelder.length - 1])); hi = alleFelder[alleFelder.length - 1]; }
+  const ss = all.filter(s => s.feld >= lo && s.feld <= hi);
   const felder = [...new Set(ss.map(s => s.feld))].sort((a, b) => a - b);
   const ebenen = [...new Set(ss.map(s => s.ebene))].sort((a, b) => b - a);
   const posn = [...new Set(ss.map(s => s.pos))].sort((a, b) => a - b);
-  const onE = new Set(), onF = new Set();
-  Object.keys(marks).forEach(c => { const s = S.slots[c]; if (s) { onE.add(s.ebene); onF.add(s.feld); } });
   return h("div", { class: "rack" },
     h("div", { class: "rack-gang", text: "Gang " + gang }),
     ebenen.map(e => h("div", { class: "rack-row" },

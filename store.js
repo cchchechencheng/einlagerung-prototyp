@@ -41,7 +41,8 @@ function openLocal() {
   const state = fresh();
   try {
     const s = JSON.parse(localStorage.getItem(KEY));
-    if (s && s.slots && s.pallets && Array.isArray(s.events)) replaceState(state, s);
+    // Nur übernehmen, wenn das gespeicherte Lager dasselbe Layout hat wie die aktuellen Testdaten.
+    if (s && s.slots && s.pallets && Array.isArray(s.events) && Object.keys(s.slots).length === PLAETZE.length) replaceState(state, s);
   } catch (e) { /* leer */ }
   const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* privat */ } };
   persist();
@@ -61,11 +62,21 @@ async function openShared(cfg, onRemote, onError) {
   const snap = new Map();
   let sentEvents = 0;
 
+  // Die Web-API liefert höchstens 1000 Zeilen pro Abfrage: seitenweise holen.
+  async function every(table, orderBy) {
+    const rows = [];
+    for (let from = 0; ; from += 1000) {
+      const r = await sb.from(table).select("*").order(orderBy, { ascending: true }).range(from, from + 999);
+      if (r.error) return { data: null, error: r.error };
+      rows.push(...r.data);
+      if (r.data.length < 1000) return { data: rows, error: null };
+    }
+  }
   async function loadAll() {
     const [pl, pa, ev, si] = await Promise.all([
-      sb.from("plaetze").select("*"),
-      sb.from("paletten").select("*"),
-      sb.from("ereignisse").select("*").order("ts", { ascending: true }).limit(5000),
+      every("plaetze", "code"),
+      every("paletten", "id"),
+      every("ereignisse", "ts"),
       sb.from("sitzung").select("*").eq("id", "hand").maybeSingle(),
     ]);
     const err = pl.error || pa.error || ev.error || si.error;
@@ -129,6 +140,14 @@ async function openShared(cfg, onRemote, onError) {
     if (bad) onError(bad.error);
   }
 
+  async function chunked(table, rows) {
+    for (let i = 0; i < rows.length; i += 500) {
+      const r = await sb.from(table).upsert(rows.slice(i, i + 500));
+      if (r.error) return r;
+    }
+    return null;
+  }
+
   return {
     mode: "geteilt", device: DEVICE, state,
     commit() { queue = queue.then(flush).catch(e => onError(e)); return queue; },
@@ -137,10 +156,10 @@ async function openShared(cfg, onRemote, onError) {
       const f = fresh();
       const r1 = await sb.from("ereignisse").delete().gte("id", 0);
       const r2 = await sb.from("paletten").delete().neq("id", "");
-      const r3 = await sb.from("plaetze").upsert(Object.values(f.slots).map(s => pick(s, SLOT_F)));
-      const r4 = await sb.from("paletten").upsert(Object.values(f.pallets).map(p => pick(p, PAL_F)));
+      const r3 = await chunked("plaetze", Object.values(f.slots).map(s => pick(s, SLOT_F)));
+      const r4 = await chunked("paletten", Object.values(f.pallets).map(p => pick(p, PAL_F)));
       const r5 = await sb.from("sitzung").upsert({ id: "hand", schritt: "aufgaben", palette: null, ziel: null, hinweis: "", ts: Date.now() });
-      const bad = [r1, r2, r3, r4, r5].find(r => r.error);
+      const bad = [r1, r2, r3, r4, r5].find(r => r && r.error);
       if (bad) onError(bad.error);
       await loadAll();
     },
@@ -152,9 +171,12 @@ async function openShared(cfg, onRemote, onError) {
 // onRemote(kind): ein anderes Gerät hat etwas geändert. onError(err): Speichern/Verbinden ging schief.
 export async function open(onRemote = () => {}, onError = () => {}) {
   const cfg = getConfig();
+  // Viele Änderungen auf einmal (z. B. Zurücksetzen auf einem anderen Gerät) nur einmal melden.
+  let timer = null;
+  const notify = kind => { clearTimeout(timer); timer = setTimeout(() => onRemote(kind), 150); };
   if (cfg && cfg.url && cfg.key) {
     if (!window.supabase) { onError(new Error("Supabase-Bibliothek nicht geladen")); return openLocal(); }
-    try { return await openShared(cfg, onRemote, onError); }
+    try { return await openShared(cfg, notify, onError); }
     catch (e) { onError(e); }
   }
   return openLocal();
