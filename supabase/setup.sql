@@ -6,6 +6,11 @@ create table if not exists paletten (id text primary key, barcode text, artikel 
 create table if not exists ereignisse (id bigint generated always as identity primary key, ts bigint, typ text, palette text, platz text, ergebnis text, geraet text);
 create table if not exists sitzung (id text primary key, schritt text, palette text, ziel text, hinweis text, ts bigint);
 
+-- Für die Web-API freigeben (falls beim Anlegen nicht automatisch passiert)
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on plaetze, paletten, ereignisse, sitzung to anon, authenticated;
+grant usage, select on all sequences in schema public to anon, authenticated;
+
 -- Prototyp mit Testdaten: wer den Projektschlüssel hat, darf lesen und schreiben.
 alter table plaetze enable row level security;
 alter table paletten enable row level security;
