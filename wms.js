@@ -3,7 +3,7 @@ import { downloadCsv } from "./export.js";
 import { ARTIKEL } from "./daten.js";
 
 const app = document.getElementById("app");
-const V = { filter: null, sel: null, selSlot: null, banner: "", connErr: "", gang: "A", scrollTo: null, mode: "sn" };
+const V = { filter: null, sel: null, selSlot: null, banner: "", connErr: "", gang: "A", scrollTo: null, mode: "sn", connOpen: false };
 const store = await open(() => render(), e => { V.banner = "Verbindungsproblem: " + ((e && (e.message || e.code)) || "unbekannt"); render(); });
 const S = store.state;
 
@@ -114,55 +114,63 @@ function selectPallet(id) {
 
 function detail() {
   if (V.selSlot) {
-    const s = S.slots[V.selSlot]; if (!s) return h("div");
-    const kids = [h("h2", { text: s.code }), h("dl", { class: "detail" },
-      h("dt", { text: "Fachhöhe" }), h("dd", { text: fmtM(s.hmax) }),
-      h("dt", { text: "Zeichen" }), h("dd", null, lvl(s.ebene), " ", SHAPE[s.pos] || ""),
-      h("dt", { text: "Zustand" }), h("dd", { text: s.belegt === "unbekannt" ? "Belegt, Palette unbekannt" : s.belegt ? "Belegt: " + s.belegt : s.reserviert ? "Reserviert für " + s.reserviert : "Frei" }))];
-    if (s.belegt === "unbekannt") kids.push(h("div", { class: "actions" },
-      h("button", { class: "btn", onclick: () => { s.belegt = null; s.pruefen = false; log("geprueft", null, s.code, "ist leer"); store.commit(); render(); } }, "Geprüft: leer"),
-      h("button", { class: "btn", onclick: () => { s.pruefen = false; log("geprueft", null, s.code, "bleibt belegt"); store.commit(); render(); } }, "Geprüft: belegt")));
-    return h("section", { class: "pane" }, kids);
+    const s = S.slots[V.selSlot]; if (!s) return null;
+    const kids = [h("div", { class: "det-main" },
+      h("h2", { text: s.code }),
+      h("dl", { class: "detail" },
+        h("dt", { text: "Fachhöhe" }), h("dd", { text: fmtM(s.hmax) }),
+        h("dt", { text: "Zeichen" }), h("dd", null, lvl(s.ebene), " ", SHAPE[s.pos] || ""),
+        h("dt", { text: "Zustand" }), h("dd", { text: s.belegt === "unbekannt" ? "Belegt, Palette unbekannt" : s.belegt ? "Belegt: " + s.belegt : s.reserviert ? "Reserviert für " + s.reserviert : "Frei" })),
+      s.belegt === "unbekannt" ? h("div", { class: "actions" },
+        h("button", { class: "btn primary", onclick: () => { s.belegt = null; s.pruefen = false; log("geprueft", null, s.code, "ist leer"); store.commit(); render(); } }, "Geprüft: leer"),
+        h("button", { class: "btn", onclick: () => { s.pruefen = false; log("geprueft", null, s.code, "bleibt belegt"); store.commit(); render(); } }, "Geprüft: belegt")) : null)];
+    return h("section", { class: "pane det" }, kids);
   }
   const p = V.sel && S.pallets[V.sel];
-  if (!p) return h("section", { class: "pane" }, h("p", { class: "muted", text: "Palette in der Liste oder im Regal anklicken." }));
-  const kids = [h("div", { class: "pane-head" }, h("div", null, h("h2", { text: "SN " + (p.artikel || "–") }), h("p", { class: "muted sub", text: "Palette " + p.id })), h("div", null, pills(p))),
-    h("dl", { class: "detail" },
-      h("dt", { text: "Ware" }), h("dd", { text: (ARTIKEL[p.artikel] || {}).name || "–" }),
-      h("dt", { text: "Umschlag" }), h("dd", { text: ARTIKEL[p.artikel] ? ARTIKEL[p.artikel].klasse + ", etwa " + ARTIKEL[p.artikel].proWoche + " Paletten pro Woche" : "–" }),
-      h("dt", { text: "MHD" }), h("dd", { text: p.mhd ? datum(p.mhd) + ", noch " + tage(p.mhd) + " Tage" : "ohne MHD" }),
-      h("dt", { text: "Höhe" }), h("dd", { text: p.hoehe != null ? fmtM(p.hoehe) + ", am Handheld bestätigt" : fmtM(p.hoehe_erwartet) + ", erwartet" }),
-      h("dt", { text: "Platz" }), h("dd", { text: p.gescannt ? p.gescannt + (p.pruefen ? ", vermutet" : ", gescannt") : p.geplant ? p.geplant + ", geplant" : "–" }),
-      p.grund ? [h("dt", { text: "Warum hier" }), h("dd", null, h("ul", { class: "why" }, p.grund.split("; ").map(g => h("li", { text: g }))))] : null,
-      p.hinweis ? [h("dt", { text: "Hinweis" }), h("dd", { text: p.hinweis })] : null)];
-  if (p.pruefen) kids.push(h("div", { class: "actions" }, h("button", { class: "btn", onclick: () => {
-    p.pruefen = false; p.hinweis = "";
-    if (p.gescannt && S.slots[p.gescannt]) S.slots[p.gescannt].pruefen = false;
-    log("geprueft", p.id, p.gescannt, "Platz bestätigt"); store.commit(); render();
-  } }, "Geprüft")));
-  return h("section", { class: "pane" }, kids);
+  if (!p) return h("section", { class: "pane det empty" }, h("p", { class: "muted", text: "Palette links in der Liste oder im Regal anklicken." }));
+  const art = ARTIKEL[p.artikel] || {};
+  return h("section", { class: "pane det" },
+    h("div", { class: "foto" }, h("span", { text: "Foto vom Handheld" }), h("b", { text: p.hoehe != null ? "≈ " + fmtM(p.hoehe) : "–" })),
+    h("div", { class: "det-main" },
+      h("div", { class: "pane-head" }, h("div", null, h("h2", { text: "SN " + (p.artikel || "–") }), h("p", { class: "muted sub", text: (art.name || "") + (art.name ? ", " : "") + "Palette " + p.id })), h("div", null, pills(p))),
+      h("dl", { class: "detail" },
+        h("dt", { text: "Umschlag" }), h("dd", { text: art.klasse ? art.klasse + ", etwa " + art.proWoche + " Paletten pro Woche" : "–" }),
+        h("dt", { text: "MHD" }), h("dd", { text: p.mhd ? datum(p.mhd) + ", noch " + tage(p.mhd) + " Tage" : "ohne MHD" }),
+        h("dt", { text: "Höhe" }), h("dd", { text: p.hoehe != null ? fmtM(p.hoehe) + ", am Handheld bestätigt" : fmtM(p.hoehe_erwartet) + ", erwartet" }),
+        h("dt", { text: "Platz" }), h("dd", { text: p.gescannt ? p.gescannt + (p.pruefen ? ", vermutet" : ", gescannt") : p.geplant ? p.geplant + ", geplant" : "–" }),
+        p.grund ? [h("dt", { text: "Warum hier" }), h("dd", null, h("ul", { class: "why" }, p.grund.split("; ").map(g => h("li", { text: g }))))] : null,
+        p.hinweis ? [h("dt", { text: "Hinweis" }), h("dd", { text: p.hinweis })] : null),
+      p.pruefen ? h("div", { class: "actions" }, h("button", { class: "btn primary", onclick: () => {
+        p.pruefen = false; p.hinweis = "";
+        if (p.gescannt && S.slots[p.gescannt]) S.slots[p.gescannt].pruefen = false;
+        log("geprueft", p.id, p.gescannt, "Platz bestätigt"); store.commit(); render();
+      } }, "Platz bestätigen")) : null));
 }
 function log(typ, palette, platz, ergebnis) { S.events.push({ ts: Date.now(), typ, palette, platz, ergebnis }); }
 
-function connect() {
+// Testzugang: klein oben rechts, nur zum Einrichten. Gehört nicht zur gezeigten Oberfläche.
+function connectButton() {
   const cfg = getConfig() || {};
-  return h("section", { class: "pane connect" },
-    h("h2", { text: "Mit dem Handheld verbinden" }),
-    h("p", { class: "muted", text: "Ohne Verbindung zeigt diese Seite nur Daten dieses Rechners. Projekt-URL und anon key aus Supabase (Project Settings → API) eintragen. Sie bleiben nur auf diesem Gerät gespeichert." }),
-    h("div", { class: "connect-row" },
+  const on = store.mode === "geteilt";
+  return h("div", { class: "conn" },
+    h("button", { class: "conn-btn", "aria-expanded": String(!!V.connOpen), title: on ? "Verbunden" : "Nicht verbunden", "aria-label": on ? "Verbindung: verbunden" : "Verbindung: nicht verbunden", onclick: () => { V.connOpen = !V.connOpen; render(); } }, h("span", { class: "dot" + (on ? " on" : "") })),
+    V.connOpen ? h("div", { class: "conn-pop" },
+      h("p", { class: "muted", text: on ? "Verbunden. Daten kommen live vom Handheld." : "Nicht verbunden: nur Daten dieses Rechners." }),
       h("input", { type: "text", id: "cfg-url", class: "field", placeholder: "https://….supabase.co", value: cfg.url || "", autocomplete: "off", spellcheck: "false" }),
-      h("input", { type: "password", id: "cfg-key", class: "field", placeholder: "anon key", value: cfg.key || "", autocomplete: "off" }),
-      h("button", { class: "btn primary", onclick: () => {
-        const url = document.getElementById("cfg-url").value.trim(), key = document.getElementById("cfg-key").value.trim();
-        if (!/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/.test(url) || key.length < 20) { V.connErr = "Bitte eine Projekt-URL wie https://abcd.supabase.co und den anon key eintragen."; return render(); }
-        setConfig({ url: url.replace(/\/$/, ""), key }); location.reload();
-      } }, "Verbinden")),
-    V.connErr ? h("p", { class: "err", text: V.connErr }) : null);
+      h("input", { type: "password", id: "cfg-key", class: "field", placeholder: "Schlüssel", value: cfg.key || "", autocomplete: "off" }),
+      V.connErr ? h("p", { class: "err", text: V.connErr }) : null,
+      h("div", { class: "actions" },
+        h("button", { class: "btn primary", onclick: () => {
+          const url = document.getElementById("cfg-url").value.trim(), key = document.getElementById("cfg-key").value.trim();
+          if (!/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/.test(url) || key.length < 20) { V.connErr = "Projekt-URL wie https://abcd.supabase.co und Schlüssel eintragen."; return render(); }
+          setConfig({ url: url.replace(/\/$/, ""), key }); location.reload();
+        } }, "Verbinden"),
+        on ? h("button", { class: "btn", onclick: () => { setConfig(null); location.reload(); } }, "Trennen") : null)) : null);
 }
 
 function view() {
   const sess = S.session;
-  const handTxt = sess ? (STEP[sess.schritt] || sess.schritt || "–") + (sess.palette ? ", " + sess.palette : "") + (sess.ziel && (sess.schritt === "gehe" || sess.schritt === "platz") ? " → " + sess.ziel : "") : "noch nicht geöffnet";
+  const handTxt = sess ? (STEP[sess.schritt] || sess.schritt || "–") + (sess.palette ? ", " + sess.palette : "") + (sess.ziel && (sess.schritt === "gehe" || sess.schritt === "platz") ? " → " + sess.ziel : "") : "–";
   const liefs = [...new Set(pallets().map(p => p.lieferung).filter(Boolean))].sort();
   if (V.filter == null) V.filter = liefs.length ? liefs[liefs.length - 1] : "alle";
   let rows = pallets();
@@ -170,36 +178,47 @@ function view() {
   const order = { problem: 0, erfasst: 1, unterwegs: 2, erwartet: 3, eingelagert: 4 };
   rows.sort((a, b) => (b.pruefen ? 1 : 0) - (a.pruefen ? 1 : 0) || (order[a.status] ?? 9) - (order[b.status] ?? 9) || a.id.localeCompare(b.id));
   const events = [...S.events].sort((a, b) => b.ts - a.ts).slice(0, 60);
-  return h("div", { class: "desk" },
-    h("header", { class: "topbar" },
-      h("h1", { text: "Einlagerung" }),
-      h("span", { class: "mode " + store.mode, text: store.mode === "geteilt" ? "verbunden" : "nur dieser Rechner" }),
-      h("div", { class: "live" }, h("span", { class: "dot" + (store.mode === "geteilt" ? " on" : "") }), h("span", { class: "muted", text: "Handheld:" }), h("b", { text: handTxt }), sess && sess.ts ? h("span", { class: "faint", text: fmtT(sess.ts) }) : null)),
-    V.banner ? h("p", { class: "banner", text: V.banner }) : null,
-    store.mode === "lokal" ? connect() : null,
-    h("div", { class: "cols" },
-      h("div", { class: "col" },
-        h("section", { class: "pane" },
-          h("div", { class: "pane-head" }, h("h2", { text: "Paletten" }),
-            h("div", { class: "filt" }, liefs.map(l => h("button", { "aria-pressed": String(V.filter === l), onclick: () => { V.filter = l; render(); } }, "Lieferung " + l)),
-              h("button", { "aria-pressed": String(V.filter === "alle"), onclick: () => { V.filter = "alle"; render(); } }, "Alle"))),
-          h("div", { class: "tablewrap" }, h("table", null,
-            h("thead", null, h("tr", null, ["SN", "Palette", "Höhe", "Platz", "Status"].map(t => h("th", { text: t })))),
-            h("tbody", null, rows.length ? rows.map(p => h("tr", { class: "row" + (V.sel === p.id ? " sel" : ""), onclick: () => selectPallet(p.id) },
-              h("td", { class: "sn", text: p.artikel || "–" }), h("td", { class: "muted", text: p.id }),
-              h("td", null, p.hoehe != null ? fmtM(p.hoehe) : h("span", { class: "faint", text: fmtM(p.hoehe_erwartet) })),
-              h("td", { text: p.gescannt || p.geplant || "–" }), h("td", null, pills(p))))
-              : h("tr", null, h("td", { colspan: "5", class: "muted", text: "Keine Paletten." })))))),
-        h("section", { class: "pane" },
-          h("div", { class: "pane-head" }, h("h2", { text: "Protokoll" }), h("button", { class: "btn", onclick: () => downloadCsv(S.events) }, "Als CSV exportieren")),
-          h("div", { class: "log" }, events.length ? events.map(e => h("div", null, h("time", { text: fmtT(e.ts) }), h("span", { text: [e.palette, e.platz, e.ergebnis].filter(Boolean).join("  ") }), h("span", { class: "faint", text: e.typ })))
-            : h("p", { class: "muted", text: "Noch nichts passiert." })))),
-      h("div", { class: "col" },
-        h("section", { class: "pane" },
-          h("div", { class: "pane-head" }, h("h2", { text: "Regal Gang " + V.gang }), modeSwitch()),
-          legend(),
-          h("div", { class: "lager" }, gangList(), h("div", { class: "regal-wrap" }, regal(V.gang)))),
-        detail())));
+  const done = rows.filter(p => p.status === "eingelagert").length;
+  const ankunft = V.filter !== "alle" ? Math.min(...rows.map(p => p.ts || Infinity)) : Infinity;
+  return h("div", { class: "app" },
+    h("header", { class: "appbar" },
+      h("b", { class: "brand", text: "Lagerverwaltung" }),
+      h("nav", { class: "modules", "aria-label": "Bereiche" }, h("a", { class: "on", "aria-current": "page", text: "Einlagerung" })),
+      h("div", { class: "appbar-right" },
+        h("span", { class: "live" }, h("span", { class: "muted", text: "Handheld" }), h("b", { text: handTxt })),
+        connectButton())),
+    h("main", { class: "page" },
+      h("div", { class: "page-head" },
+        h("div", null,
+          h("h1", { text: V.filter === "alle" ? "Gesamter Bestand" : "Lieferung " + V.filter }),
+          h("p", { class: "muted", text: (isFinite(ankunft) ? "Erste Einlagerung " + fmtT(ankunft) + ", " : "") + rows.length + " Paletten, " + done + " eingelagert" })),
+        h("label", { class: "pick" }, h("span", { class: "muted", text: "Ansicht" }),
+          h("select", { id: "lief", onchange: e => { V.filter = e.target.value; render(); } },
+            liefs.map(l => h("option", { value: l, selected: V.filter === l ? true : null }, "Lieferung " + l)),
+            h("option", { value: "alle", selected: V.filter === "alle" ? true : null }, "Gesamter Bestand")))),
+      V.banner ? h("p", { class: "banner", text: V.banner }) : null,
+      h("div", { class: "cols" },
+        h("div", { class: "col" },
+          h("section", { class: "pane list" },
+            h("h2", { text: "Paletten" }),
+            h("div", { class: "tablewrap" }, h("table", null,
+              h("thead", null, h("tr", null, ["SN", "Palette", "Höhe", "Platz", "Status"].map(t => h("th", { text: t })))),
+              h("tbody", null, rows.length ? rows.map(p => h("tr", { class: "row" + (V.sel === p.id ? " sel" : ""), onclick: () => selectPallet(p.id) },
+                h("td", { class: "sn", text: p.artikel || "–" }), h("td", { class: "muted", text: p.id }),
+                h("td", null, p.hoehe != null ? fmtM(p.hoehe) : h("span", { class: "faint", text: fmtM(p.hoehe_erwartet) })),
+                h("td", { text: p.gescannt || p.geplant || "–" }), h("td", null, pills(p))))
+                : h("tr", null, h("td", { colspan: "5", class: "muted", text: "Keine Paletten." }))))),
+            h("details", { class: "verlauf" },
+              h("summary", null, "Verlauf (" + S.events.length + ")"),
+              h("div", { class: "log" }, events.length ? events.map(e => h("div", null, h("time", { text: fmtT(e.ts) }), h("span", { text: [e.palette, e.platz, e.ergebnis].filter(Boolean).join("  ") })))
+                : h("p", { class: "muted", text: "Noch nichts passiert." })),
+              h("button", { class: "link", onclick: () => downloadCsv(S.events) }, "Als CSV exportieren")))),
+        h("div", { class: "col" },
+          h("section", { class: "pane" },
+            h("div", { class: "pane-head" }, h("h2", { text: "Regal Gang " + V.gang }), modeSwitch()),
+            legend(),
+            h("div", { class: "lager" }, gangList(), h("div", { class: "regal-wrap" }, regal(V.gang)))),
+          detail()))));
 }
 function render() {
   const old = document.getElementById("regal-scroll");

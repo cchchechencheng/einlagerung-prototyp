@@ -251,9 +251,9 @@ async function tick() {
 }
 
 /* ---------- Ansichten ---------- */
-function screen(title, back, body, foot) {
+function screen(title, back, body, foot, right) {
   return h("div", { class: "screen" },
-    h("header", { class: "top" }, back ? h("button", { class: "back", "aria-label": "Zurück", onclick: back }, "‹") : null, h("h1", { text: title })),
+    h("header", { class: "top" }, back ? h("button", { class: "back", "aria-label": "Zurück", onclick: back }, "‹") : null, h("h1", { text: title }), right || null),
     h("main", { class: "body" }, body),
     foot ? h("footer", { class: "foot" }, foot) : null);
 }
@@ -306,22 +306,24 @@ function view() {
     return screen("Aufgaben", null, [
       keys.length ? keys.map(k => h("div", { class: "card" }, h("div", { class: "card-t", text: "Einlagern" }), h("div", { class: "muted", text: "Lieferung " + k + ", " + groups[k].length + (groups[k].length === 1 ? " Palette" : " Paletten") })))
         : h("p", { class: "muted", text: "Keine Aufgabe" }),
-      h("div", { class: "tools" },
-        h("button", { class: "link", onclick: () => downloadCsv(S.events) }, "Protokoll exportieren (" + S.events.length + ")"),
-        H.confirmReset
-          ? h("span", { class: "row" }, h("button", { class: "link warn", onclick: async () => { H.confirmReset = false; await store.reset(); render(); } }, "Ja, alles zurücksetzen"), h("button", { class: "link", onclick: () => { H.confirmReset = false; render(); } }, "Abbrechen"))
-          : h("button", { class: "link", onclick: () => { H.confirmReset = true; render(); } }, "Testdaten zurücksetzen"),
-        h("button", { class: "link", onclick: () => go("verbindung") }, store.mode === "geteilt" ? "Verbunden mit allen Geräten" : "Nur dieses Gerät: Verbindung einrichten"))
-    ], h("button", { class: "btn primary block", disabled: !keys.length, onclick: () => go("palette") }, "Starten"));
+    ], h("button", { class: "btn primary block", disabled: !keys.length, onclick: () => go("palette") }, "Starten"),
+    // Testzugang: kleiner Punkt oben rechts (grün = verbunden). Gehört nicht zur gezeigten Oberfläche.
+    h("button", { class: "conn-mini", "aria-label": store.mode === "geteilt" ? "Test: verbunden" : "Test: nicht verbunden", onclick: () => go("verbindung") }, h("span", { class: "dot" + (store.mode === "geteilt" ? " on" : "") })));
   }
   if (st === "verbindung") {
     const cfg = getConfig() || {};
-    return screen("Verbindung", () => go("aufgaben"), [
-      h("p", { class: "muted", text: "Projekt-URL und anon key aus Supabase (Project Settings → API). Sie bleiben nur auf diesem Gerät gespeichert." }),
+    return screen("Test", () => go("aufgaben"), [
+      h("p", { class: "muted", text: store.mode === "geteilt" ? "Verbunden: alle Geräte sehen dieselben Daten." : "Nicht verbunden: Daten nur auf diesem Gerät." }),
+      h("p", { class: "muted", text: "Projekt-URL und Schlüssel aus Supabase. Sie bleiben nur auf diesem Gerät gespeichert." }),
       h("input", { type: "text", id: "cfg-url", class: "field", placeholder: "https://….supabase.co", value: cfg.url || "", autocomplete: "off", spellcheck: "false" }),
       h("input", { type: "password", id: "cfg-key", class: "field", placeholder: "anon key", value: cfg.key || "", autocomplete: "off" }),
       store.mode === "geteilt" ? h("button", { class: "link warn", onclick: () => { setConfig(null); location.reload(); } }, "Trennen: nur noch dieses Gerät") : null,
-      err
+      err,
+      h("div", { class: "tools" },
+        h("button", { class: "link", onclick: () => downloadCsv(S.events) }, "Protokoll exportieren (" + S.events.length + ")"),
+        H.confirmReset
+          ? h("span", { class: "row" }, h("button", { class: "link warn", onclick: async () => { H.confirmReset = false; await store.reset(); go("aufgaben"); } }, "Ja, alles zurücksetzen"), h("button", { class: "link", onclick: () => { H.confirmReset = false; render(); } }, "Abbrechen"))
+          : h("button", { class: "link", onclick: () => { H.confirmReset = true; render(); } }, "Testdaten zurücksetzen"))
     ], h("button", { class: "btn primary block", onclick: () => {
       const url = document.getElementById("cfg-url").value.trim(), key = document.getElementById("cfg-key").value.trim();
       if (!/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/.test(url) || key.length < 20) { H.err = "Bitte eine Projekt-URL wie https://abcd.supabase.co und den anon key eintragen."; return render(); }

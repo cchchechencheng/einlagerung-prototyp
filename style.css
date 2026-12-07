@@ -406,3 +406,7 @@ summary:focus-visible {
   *::before,
   *::after { transition: none !important; }
 }
+/* Testzugang am Handheld: kleiner Punkt rechts im Kopf */
+.conn-mini { margin-left: auto; width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel); display: grid; place-items: center; cursor: pointer; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); display: inline-block; }
+.dot.on { background: #2e9e5b; }
