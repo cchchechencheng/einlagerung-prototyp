@@ -2,7 +2,7 @@
 //   lokal   – nur dieses Gerät (localStorage)
 //   geteilt – Supabase, alle Geräte live verbunden
 // Projekt-URL und Schlüssel stehen NICHT im Code: sie werden auf jedem Gerät einmal eingegeben.
-import { PLAETZE, PALETTEN } from "./daten.js";
+import { PLAETZE, PALETTEN, MHD } from "./daten.js";
 
 const KEY = "einlagerung-v1";
 const CFG = "einlagerung-verbindung";
@@ -13,7 +13,7 @@ const PAL_F = ["id", "barcode", "artikel", "hoehe_erwartet", "hoehe", "status", 
 const pick = (o, f) => Object.fromEntries(f.map(k => [k, o[k] === undefined ? null : o[k]]));
 const num = v => (v == null ? null : Number(v));
 const normSlot = r => ({ ...pick(r, SLOT_F), feld: num(r.feld), ebene: num(r.ebene), pos: num(r.pos), hmax: num(r.hmax), pruefen: !!r.pruefen });
-const normPal = r => ({ ...pick(r, PAL_F), hoehe_erwartet: num(r.hoehe_erwartet), hoehe: num(r.hoehe), ts: num(r.ts), pruefen: !!r.pruefen, hinweis: r.hinweis || "", grund: r.grund || "" });
+const normPal = r => ({ ...pick(r, PAL_F), hoehe_erwartet: num(r.hoehe_erwartet), hoehe: num(r.hoehe), ts: num(r.ts), pruefen: !!r.pruefen, hinweis: r.hinweis || "", grund: r.grund || "", mhd: MHD[r.id] || null });
 
 export function fresh() {
   const now = Date.now();

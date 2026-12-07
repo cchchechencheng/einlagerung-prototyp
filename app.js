@@ -1,6 +1,7 @@
 import { open, getConfig, setConfig } from "./store.js";
 import { Scanner } from "./camera.js";
 import { analyzeMark, SHAPE_NAMES } from "./mark.js";
+import { vorschlag } from "./planner.js";
 import { downloadCsv } from "./export.js";
 
 const app = document.getElementById("app");
@@ -71,11 +72,6 @@ function log(typ, palette, platz, ergebnis) {
 const commit = () => { store.commit(); };
 
 /* ---------- Regeln ---------- */
-function pickSlot(hgt, exclude = []) {
-  const free = slots().filter(s => !s.belegt && !s.reserviert && s.hmax >= hgt && !exclude.includes(s.code));
-  free.sort((a, b) => a.hmax - b.hmax || a.code.localeCompare(b.code));
-  return free[0] || null;
-}
 function candidates(B, exclude) {
   const stored = pallets().filter(p => p.status === "eingelagert" && p.gescannt && p.gescannt !== B.code && p.id !== exclude)
     .map(p => ({ p, s: S.slots[p.gescannt] })).filter(x => x.s && x.s.gang === B.gang);
@@ -109,11 +105,12 @@ function confirmHeight(hgt) {
   const p = S.pallets[H.pid]; if (!p) return go("aufgaben");
   if (hgt == null || hgt <= 0 || hgt > 3) { H.err = "Bitte eine Höhe zwischen 0,1 und 3 m eingeben."; return render(); }
   if (p.geplant && S.slots[p.geplant] && S.slots[p.geplant].reserviert === p.id) S.slots[p.geplant].reserviert = null;
-  const slot = pickSlot(hgt);
   p.hoehe = hgt;
+  const v = vorschlag(S.slots, S.pallets, p);
+  const slot = v && S.slots[v.code];
   if (!slot) { p.status = "problem"; p.hinweis = "Kein passender Platz frei"; log("hoehe", p.id, null, "kein Platz frei für " + fmtM(hgt)); commit(); H.err = "Kein passender Platz frei."; return render(); }
   slot.reserviert = p.id; p.status = "unterwegs"; p.geplant = slot.code;
-  p.grund = "Niedrigstes freies Fach, in das " + fmtM(hgt) + " passt";
+  p.grund = v.gruende.join("; ");
   log("hoehe", p.id, slot.code, fmtM(hgt) + " bestätigt");
   commit(); go("gehe");
 }
@@ -131,8 +128,13 @@ function startBelegt() {
   commit(); go("leer");
 }
 function newTarget(p, exclude, prefer) {
-  if (prefer && S.slots[prefer] && !S.slots[prefer].belegt && S.slots[prefer].hmax >= (p.hoehe || 0)) return prefer;
-  const t = pickSlot(p.hoehe || 0, exclude); return t && t.code;
+  if (prefer && S.slots[prefer] && !S.slots[prefer].belegt && S.slots[prefer].hmax >= (p.hoehe || 0)) {
+    p.grund = "Platz ist frei geworden: die dort gebuchte Palette steht vermutlich auf dem belegten Platz";
+    return prefer;
+  }
+  const v = vorschlag(S.slots, S.pallets, p, exclude);
+  if (v) p.grund = v.gruende.join("; ");
+  return v && v.code;
 }
 function pickEmpty(c) {
   const p = S.pallets[H.pid], B = S.slots[H.b], Sx = S.slots[c.code], Px = S.pallets[c.pid];

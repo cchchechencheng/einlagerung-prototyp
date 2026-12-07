@@ -1,8 +1,9 @@
 import { open, getConfig, setConfig } from "./store.js";
 import { downloadCsv } from "./export.js";
+import { ARTIKEL } from "./daten.js";
 
 const app = document.getElementById("app");
-const V = { filter: null, sel: null, selSlot: null, banner: "", connErr: "", gang: "A", scrollTo: null };
+const V = { filter: null, sel: null, selSlot: null, banner: "", connErr: "", gang: "A", scrollTo: null, mode: "sn" };
 const store = await open(() => render(), e => { V.banner = "Verbindungsproblem: " + ((e && (e.message || e.code)) || "unbekannt"); render(); });
 const S = store.state;
 
@@ -45,8 +46,14 @@ function deskCell(s) {
   const pal = id => (id && id !== "unbekannt" && S.pallets[id]) || null;
   const pb = pal(s.belegt), pr = pal(s.reserviert);
   let cls = "cell", main = "", sub = "";
-  if (s.belegt) { cls += " occ"; main = s.belegt === "unbekannt" ? "unbekannt" : (pb && pb.artikel) || s.belegt; }
-  else if (s.reserviert) { cls += " res"; main = (pr && pr.artikel) || s.reserviert; sub = "reserviert"; }
+  const p0 = pb || pr;
+  if (s.belegt || s.reserviert) {
+    if (s.belegt === "unbekannt") { main = "unbekannt"; cls += " occ"; }
+    else if (V.mode === "umschlag" && p0) { const k = (ARTIKEL[p0.artikel] || {}).klasse || "?"; main = k + " " + ({ A: "schnell", B: "mittel", C: "langsam" }[k] || ""); sub = p0.artikel; cls += " u-" + k; }
+    else if (V.mode === "mhd" && p0) { const d = tage(p0.mhd); main = d == null ? "ohne MHD" : "noch " + d + " T"; sub = d == null ? p0.artikel : datum(p0.mhd); cls += " " + mhdKlasse(d); }
+    else { main = (p0 && p0.artikel) || s.belegt || s.reserviert; if (s.belegt) cls += " occ"; }
+    if (!s.belegt && s.reserviert) { cls += " res"; sub = "reserviert"; }
+  }
   if (s.pruefen) { cls += " chk"; sub = "prüfen"; }
   if (isSel) cls += " sel";
   const wer = p => p ? "SN " + (p.artikel || "–") + ", Palette " + p.id : "";
@@ -85,12 +92,18 @@ function regal(gang) {
         felder.map(f => h("div", { class: "rg-fach" }, posn.map(pn => { const s = by[f + "-" + e + "-" + pn]; return s ? deskCell(s) : h("div", { class: "cell" }); })))
       ])));
 }
+function tage(iso) { if (!iso) return null; const heute = new Date(); heute.setHours(0, 0, 0, 0); return Math.round((new Date(iso + "T00:00:00") - heute) / 86400000); }
+function datum(iso) { if (!iso) return ""; const [y, m, d] = iso.split("-"); return d + "." + m + "." + y.slice(2); }
+function mhdKlasse(d) { return d == null ? "h-none" : d < 30 ? "h-krit" : d < 90 ? "h-bald" : "h-ok"; }
 function legend() {
-  return h("div", { class: "legend" },
-    h("span", null, h("i", { class: "occ" }), "belegt"),
-    h("span", null, h("i", { class: "res" }), "reserviert"),
-    h("span", null, h("i", { class: "chk" }), "prüfen"),
-    h("span", null, h("i", { class: "free" }), "frei"));
+  const base = [h("span", null, h("i", { class: "res" }), "reserviert"), h("span", null, h("i", { class: "chk" }), "prüfen"), h("span", null, h("i", { class: "free" }), "frei")];
+  if (V.mode === "umschlag") return h("div", { class: "legend" }, h("span", null, h("i", { class: "u-A" }), "A schnell"), h("span", null, h("i", { class: "u-B" }), "B mittel"), h("span", null, h("i", { class: "u-C" }), "C langsam"), base);
+  if (V.mode === "mhd") return h("div", { class: "legend" }, h("span", null, h("i", { class: "h-krit" }), "unter 30 Tage"), h("span", null, h("i", { class: "h-bald" }), "unter 90 Tage"), h("span", null, h("i", { class: "h-ok" }), "länger"), h("span", null, h("i", { class: "h-none" }), "ohne MHD"), base);
+  return h("div", { class: "legend" }, h("span", null, h("i", { class: "occ" }), "belegt (SN)"), base);
+}
+function modeSwitch() {
+  const opts = [["sn", "SN"], ["umschlag", "Umschlag"], ["mhd", "Haltbarkeit"]];
+  return h("div", { class: "seg", role: "group", "aria-label": "Anzeige im Regal" }, opts.map(([k, l]) => h("button", { "aria-pressed": String(V.mode === k), onclick: () => { V.mode = k; render(); } }, l)));
 }
 function selectPallet(id) {
   V.sel = id; V.selSlot = null;
@@ -115,9 +128,12 @@ function detail() {
   if (!p) return h("section", { class: "pane" }, h("p", { class: "muted", text: "Palette in der Liste oder im Regal anklicken." }));
   const kids = [h("div", { class: "pane-head" }, h("div", null, h("h2", { text: "SN " + (p.artikel || "–") }), h("p", { class: "muted sub", text: "Palette " + p.id })), h("div", null, pills(p))),
     h("dl", { class: "detail" },
+      h("dt", { text: "Ware" }), h("dd", { text: (ARTIKEL[p.artikel] || {}).name || "–" }),
+      h("dt", { text: "Umschlag" }), h("dd", { text: ARTIKEL[p.artikel] ? ARTIKEL[p.artikel].klasse + ", etwa " + ARTIKEL[p.artikel].proWoche + " Paletten pro Woche" : "–" }),
+      h("dt", { text: "MHD" }), h("dd", { text: p.mhd ? datum(p.mhd) + ", noch " + tage(p.mhd) + " Tage" : "ohne MHD" }),
       h("dt", { text: "Höhe" }), h("dd", { text: p.hoehe != null ? fmtM(p.hoehe) + ", am Handheld bestätigt" : fmtM(p.hoehe_erwartet) + ", erwartet" }),
       h("dt", { text: "Platz" }), h("dd", { text: p.gescannt ? p.gescannt + (p.pruefen ? ", vermutet" : ", gescannt") : p.geplant ? p.geplant + ", geplant" : "–" }),
-      p.grund ? [h("dt", { text: "Warum" }), h("dd", { text: p.grund })] : null,
+      p.grund ? [h("dt", { text: "Warum hier" }), h("dd", null, h("ul", { class: "why" }, p.grund.split("; ").map(g => h("li", { text: g }))))] : null,
       p.hinweis ? [h("dt", { text: "Hinweis" }), h("dd", { text: p.hinweis })] : null)];
   if (p.pruefen) kids.push(h("div", { class: "actions" }, h("button", { class: "btn", onclick: () => {
     p.pruefen = false; p.hinweis = "";
@@ -162,7 +178,8 @@ function view() {
     V.banner ? h("p", { class: "banner", text: V.banner }) : null,
     store.mode === "lokal" ? connect() : null,
     h("section", { class: "pane" },
-      h("div", { class: "pane-head" }, h("h2", { text: "Lager" }), legend()),
+      h("div", { class: "pane-head" }, h("h2", { text: "Lager" }), modeSwitch()),
+      legend(),
       h("div", { class: "lager" }, gangList(), h("div", { class: "regal-wrap" }, h("h3", { text: "Gang " + V.gang }), regal(V.gang)))),
     h("div", { class: "grid2" },
       h("section", { class: "pane" },
