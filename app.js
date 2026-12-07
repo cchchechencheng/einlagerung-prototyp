@@ -342,10 +342,15 @@ function fotoDatei(text) {
     onchange: async e => { const d = e.target.files && e.target.files[0]; if (!d) return; try { stopCam(); fotoAuswerten(await verkleinern(d, 1280, 0.82)); } catch (x) { H.err = "Dieses Bild lässt sich nicht lesen."; render(); } } });
   return h("label", { class: "link datei-wahl" }, text, inp);
 }
+// Kleine Form ohne Ziffer und ohne Farbe: zeigt unter der Regalkarte, welches Fach welche Form hat.
+function formSvg(pos, on) {
+  const shape = pos === 1 ? svg("polygon", { points: "50,8 94,90 6,90" }) : pos === 2 ? svg("circle", { cx: 50, cy: 50, r: 43 }) : svg("rect", { x: 9, y: 9, width: 82, height: 82 });
+  return svg("svg", { viewBox: "0 0 100 100", class: "rack-form" + (on ? " on" : "") }, shape);
+}
 function rackMap(gang, marks) {
   const all = slots().filter(s => s.gang === gang);
-  const onE = new Set(), onF = new Set();
-  Object.keys(marks).forEach(c => { const s = S.slots[c]; if (s) { onE.add(s.ebene); onF.add(s.feld); } });
+  const onE = new Set(), onF = new Set(), onP = new Set();
+  Object.keys(marks).forEach(c => { const s = S.slots[c]; if (s) { onE.add(s.ebene); onF.add(s.feld); onP.add(s.feld + "-" + s.pos); } });
   // Auf dem Handy nur die Felder rund um die markierten Plätze zeigen (mindestens drei).
   const alleFelder = [...new Set(all.map(s => s.feld))].sort((a, b) => a - b);
   let lo = Math.min(...onF) - 1, hi = Math.max(...onF) + 1;
@@ -364,6 +369,8 @@ function rackMap(gang, marks) {
       felder.map(f => h("div", { class: "rack-feld" + (onF.has(f) && onE.has(e) ? " on" : "") },
         posn.map(pn => { const s = ss.find(x => x.feld === f && x.ebene === e && x.pos === pn); const m = s && marks[s.code];
           return h("div", { class: "rack-cell" + (m ? " " + m.kind : "") }, m && m.label ? m.label : ""); }))))),
+    // Links sagt die Farbe die Ebene, unten sagt die Form das Fach (wie auf den Platzcodes)
+    h("div", { class: "rack-formen", "aria-hidden": "true" }, h("span"), felder.map(f => h("div", { class: "rack-form-feld" }, posn.map(pn => h("span", null, formSvg(pn, onP.has(f + "-" + pn))))))),
     h("div", { class: "rack-foot" }, h("span"), felder.map(f => h("span", { class: onF.has(f) ? "on" : "", text: String(f).padStart(2, "0") }))));
 }
 function view() {

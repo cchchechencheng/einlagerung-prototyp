@@ -380,6 +380,14 @@ summary:focus-visible {
 .rack-cell.here { background: var(--ink); color: var(--ink-fg); }
 .rack-cell.cand { background: var(--cand); color: var(--fg); }
 
+/* Formen unter den Fächern: gleiche Spalten wie die Zellen darüber */
+.rack-formen { display: flex; gap: 6px; }
+.rack-formen > span { flex: 0 0 28px; }
+.rack-form-feld { flex: 1; min-width: 0; display: flex; padding: 0 1px; }
+.rack-form-feld span { flex: 1; display: grid; place-items: center; }
+.rack-form { width: 13px; height: 13px; display: block; fill: var(--cand); }
+.rack-form.on { fill: var(--fg); }
+
 .rack-foot { display: flex; gap: 6px; }
 .rack-foot span {
   flex: 1;
