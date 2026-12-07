@@ -16,3 +16,14 @@ Haupt-Knopf (schwarz): Hover etwas heller (`--ink-hover`). Gesperrt: graue Fläc
 **Ausnahme Regalzellen:** Dort trägt die Fläche schon Daten (belegt, Umschlag, MHD). Darum ist „gewählt“ dort ein 3 px Rahmen in Textfarbe, keine Fläche. Hover ist ein 1 px Rahmen.
 
 Farben sind nur Graustufen; Farbe bleibt den Daten vorbehalten (Ebenenfarben, Umschlag, Haltbarkeit, Warnung).
+
+## Maße und Abstände
+
+- Abstände nur aus der Reihe 4 · 8 · 12 · 16 · 20 · 24 px (`--s1` … `--s6`).
+- Bedienelemente am Rechner (Auswahl, Suche, Umschalter, Knöpfe in Details): eine Höhe, 32 px (`--ctl-h`), seitlicher Innenabstand 12 px; Knöpfe 16 px.
+- Auswahlfelder: eigener Pfeil, 12 px vom rechten Rand, Text mit 34 px Platz bis zum Pfeil.
+- Navigation: Zeilen 36 px (Bereich) und 32 px (Seite); der Text der Seiten steht genau unter dem Text der Bereiche.
+- Spalten: 20 px Rand links und rechts in Köpfen, Zonen und Tabellen; erste und letzte Tabellenspalte bündig mit dem Kopf.
+- Tabellenzeilen 40 px, Kopfzeile 36 px, Zellen 12 px seitlich.
+- Ecken: 8 px für Bedienelemente, 6 px für Listeneinträge.
+- Handheld: Hauptknöpfe mindestens 48 px hoch (Daumen).
