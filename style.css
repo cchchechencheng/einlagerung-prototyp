@@ -16,6 +16,12 @@
   --l2: #4B2A7B;
   --l1: #009E73;
   --font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* Zustände (siehe docs/ui-zustaende.md) */
+  --hover: #efefed;
+  --sel: #e2e2df;
+  --press: #d6d6d2;
+  --focus: #1f5fbf;
+  --ink-hover: #3a3a3a;
 }
 
 /* Dunkel nur auf Wunsch (Schalter), sonst immer hell wie die Entwürfe */
@@ -33,6 +39,11 @@
     --cand: #5a5a5a;
     --warn: #fb923c;
     --l2: #9b7ad6;
+    --hover: #242424;
+    --sel: #303030;
+    --press: #3b3b3b;
+    --focus: #7fb0ff;
+    --ink-hover: #cfcfcf;
 }
 
 /* ===== Base ===== */
@@ -409,3 +420,14 @@ summary:focus-visible {
 .conn-mini { margin-left: auto; width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel); display: grid; place-items: center; cursor: pointer; }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); display: inline-block; }
 .dot.on { background: #2e9e5b; }
+
+/* ===== Zustände: ein Regelwerk für alles Anklickbare (docs/ui-zustaende.md) =====
+   Ruhe: keine Fläche. Hover: --hover. Gewählt: --sel + halbfett, sonst nichts (keine Balken, keine Schatten).
+   Gedrückt: --press. Fokus (Tastatur): 2px --focus. Gesperrt: --faint, kein Hover. */
+.btn:hover:not(:disabled), .link:hover, .cand-row:hover, .chip:hover { background: var(--hover); }
+.link:hover { background: none; color: var(--fg); }
+.btn.primary:hover:not(:disabled) { background: var(--ink-hover); border-color: var(--ink-hover); }
+.btn:active:not(:disabled), .cand-row:active, .chip:active { background: var(--press); }
+.btn.primary:active:not(:disabled) { background: var(--ink-hover); }
+.btn:focus-visible, .link:focus-visible, .cand-row:focus-visible, .chip:focus-visible, .field:focus-visible, summary:focus-visible, .back:focus-visible, .conn-mini:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.btn:disabled { opacity: 1; color: var(--faint); background: var(--soft); border-color: var(--soft); cursor: default; }

@@ -183,3 +183,24 @@ td.sn { font-weight: 600; }
 }
 
 .theme-btn { width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel); color: var(--fg); cursor: pointer; font-size: 14px; line-height: 1; }
+
+/* ===== Zustände (WMS) – gleiche Regeln wie style.css ===== */
+.nav-title { font-size: 12px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--muted); padding: 0 10px 4px; }
+.nav-item, .gang, .seg button { border: 0; background: none; box-shadow: none; border-radius: 6px; transition: background-color .12s; }
+.nav-item:hover:not(.off), .gang:hover, .seg button:hover, tr.row:hover td { background: var(--hover); }
+.nav-item.on, .gang.on, .seg button[aria-pressed="true"], tr.row.sel td { background: var(--sel); color: var(--fg); font-weight: 600; box-shadow: none; }
+.nav-item:active:not(.off), .gang:active, .seg button:active, tr.row:active td { background: var(--press); }
+.nav-item:focus-visible, .gang:focus-visible, .seg button:focus-visible, .conn-btn:focus-visible, .theme-btn:focus-visible, .top-search:focus-visible, .top-select:focus-visible, #lief:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.nav-item.off { color: var(--faint); background: none; cursor: default; }
+.seg { background: none; border: 1px solid var(--line); padding: 2px; }
+.gang { padding: 6px 4px; }
+.gang-bar { width: 100%; }
+.conn-btn:hover, .theme-btn:hover { background: var(--hover); }
+tr.row td { transition: background-color .12s; }
+tr.row:focus-visible td { outline: none; }
+/* Regalzellen: die Fläche trägt Daten (belegt, Umschlag, MHD) – darum hier Auswahl als Rahmen, nicht als Fläche */
+.regal-grid .cell:hover { box-shadow: inset 0 0 0 1px var(--muted); }
+.regal-grid .cell.sel, .regal-grid .cell.sel:hover { outline: none; box-shadow: inset 0 0 0 3px var(--fg); }
+.regal-grid .cell.res.sel, .regal-grid .cell.chk.sel { box-shadow: inset 0 0 0 3px var(--fg), inset 0 0 0 5px var(--panel); }
+.regal-grid .cell:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+@media (prefers-reduced-motion: reduce) { .nav-item, .gang, .seg button, tr.row td { transition: none; } }
