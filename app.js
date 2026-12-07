@@ -137,9 +137,15 @@ function fotoAufnehmen() {
   fotoAuswerten(bild);
 }
 function fotoNeu() { stopCam(); H.foto = { phase: kameraMoeglich() ? "kamera" : "ohne", bild: null, klein: null, est: null, hinweis: "" }; H.edit = false; H.err = ""; render(); }
-function confirmHeight(hgt) {
-  const p = S.pallets[H.pid]; if (!p) return go("aufgaben");
+let hoeheLaeuft = false;
+async function confirmHeight(hgt) {
+  if (!S.pallets[H.pid]) return go("aufgaben");
   if (hgt == null || hgt <= 0 || hgt > 3) { H.err = "Bitte eine Höhe zwischen 0,1 und 3 m eingeben."; return render(); }
+  if (hoeheLaeuft) return;
+  // Erst den aktuellen Stand holen: hat das Büro inzwischen einen Platz festgelegt, gilt der.
+  hoeheLaeuft = true;
+  try { await store.auffrischen(H.pid); } finally { hoeheLaeuft = false; }
+  const p = S.pallets[H.pid]; if (!p || H.step !== "hoehe") return;
   p.hoehe = hgt;
   // Foto und Schätzung festhalten: das Büro sieht beides in den Details, das Protokoll zeigt Schätzung und bestätigten Wert.
   const f = H.foto;

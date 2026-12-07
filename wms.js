@@ -11,7 +11,7 @@ function merkeAnsicht(v) {
   try { if (v) localStorage.setItem("einlagerung-ansicht", v); else return localStorage.getItem("einlagerung-ansicht") === "3d" ? "3d" : "vorn"; } catch (e) { /* ohne Speicher: Vorderansicht */ }
   return v || "vorn";
 }
-const V = { filter: null, sel: null, selSlot: null, banner: "", connErr: "", gang: "A", scrollTo: null, mode: "sn", connOpen: false, page: "einlagerung", mandant: "alle", q: "", navOpen: { Wareneingang: true, Lager: true }, ansicht: merkeAnsicht(), waehle: null };
+const V = { filter: null, sel: null, selSlot: null, banner: "", connErr: "", gang: "A", scrollTo: null, mode: "sn", connOpen: false, page: "einlagerung", mandant: "alle", q: "", navOpen: { Wareneingang: true, Lager: true }, ansicht: merkeAnsicht(), waehle: null, merk: null };
 const store = await open(() => render(), e => { V.banner = "Verbindungsproblem: " + ((e && (e.message || e.code)) || "unbekannt"); render(); });
 const S = store.state;
 
@@ -95,6 +95,7 @@ function zuweisen(p, code) {
   log("zugewiesen", p.id, code, "vom Büro" + (alt && alt.code !== code ? ", vorher " + alt.code : ""));
   store.commit();
   V.waehle = null; V.sel = p.id; V.selSlot = null; V.gang = neu.gang; V.scrollTo = code;
+  if (store.mode !== "geteilt") p.hinweis = "Nicht verbunden: dieser Platz gilt nur auf diesem Rechner, das Handheld sieht ihn nicht.";
   render();
 }
 function waehlLeiste() {
@@ -118,8 +119,12 @@ function fachWaehlen(s) {
   if (s.belegt && s.belegt !== "unbekannt") { V.sel = s.belegt; V.selSlot = null; }
   else if (s.reserviert) { V.sel = s.reserviert; V.selSlot = null; }
   else { V.sel = null; V.selSlot = s.code; }
+  merken(V.sel);
   render();
 }
+// Die zuletzt gewählte Palette, die noch nicht eingelagert ist, bleibt gemerkt: klickt man danach ein freies Fach an,
+// bietet das Fach an, sie dorthin zu legen (ohne Umweg über „Platz ändern“).
+function merken(id) { const p = id && S.pallets[id]; if (p) V.merk = p.status !== "eingelagert" ? p.id : null; }
 function deskCell(s) {
   const z = zelle(s);
   return h("button", { class: z.cls, id: "c-" + s.code, title: z.label, "aria-label": z.label, onclick: () => fachWaehlen(s) },
@@ -179,7 +184,7 @@ function modeSwitch() {
   return h("div", { class: "seg", role: "group", "aria-label": "Anzeige im Regal" }, opts.map(([k, l]) => h("button", { "aria-pressed": String(V.mode === k), onclick: () => { V.mode = k; render(); } }, l)));
 }
 function selectPallet(id) {
-  V.sel = id; V.selSlot = null;
+  V.sel = id; V.selSlot = null; merken(id);
   const p = S.pallets[id]; const code = p && (p.gescannt || p.geplant);
   if (code && S.slots[code]) { V.gang = S.slots[code].gang; V.scrollTo = code; }
   render();
@@ -188,6 +193,9 @@ function selectPallet(id) {
 function detail() {
   if (V.selSlot) {
     const s = S.slots[V.selSlot]; if (!s) return null;
+    const mp = V.merk && S.pallets[V.merk] && S.pallets[V.merk].status !== "eingelagert" ? S.pallets[V.merk] : null;
+    const frei = !s.belegt && !s.reserviert;
+    const grund = mp && frei ? hindernis(s, mp) : null;
     const kids = [h("div", { class: "det-main" },
       h("h2", { text: s.code }),
       h("dl", { class: "detail" },
@@ -196,7 +204,10 @@ function detail() {
         h("dt", { text: "Zustand" }), h("dd", { text: s.belegt === "unbekannt" ? "Belegt, Palette unbekannt" : s.belegt ? "Belegt: " + s.belegt : s.reserviert ? "Reserviert für " + s.reserviert : "Frei" })),
       s.belegt === "unbekannt" ? h("div", { class: "actions" },
         h("button", { class: "btn primary", onclick: () => { s.belegt = null; s.pruefen = false; log("geprueft", null, s.code, "ist leer"); store.commit(); render(); } }, "Geprüft: leer"),
-        h("button", { class: "btn", onclick: () => { s.pruefen = false; log("geprueft", null, s.code, "bleibt belegt"); store.commit(); render(); } }, "Geprüft: belegt")) : null)];
+        h("button", { class: "btn", onclick: () => { s.pruefen = false; log("geprueft", null, s.code, "bleibt belegt"); store.commit(); render(); } }, "Geprüft: belegt")) : null,
+      mp && frei ? (grund
+        ? h("p", { class: "muted", text: "Palette " + mp.id + " passt hier nicht: " + grund + "." })
+        : h("div", { class: "actions" }, h("button", { class: "btn primary", id: "hierher", onclick: () => zuweisen(mp, s.code) }, "Palette " + mp.id + " hierher legen"))) : null)];
     return h("div", { class: "det" }, kids);
   }
   const p = V.sel && S.pallets[V.sel];
@@ -360,7 +371,7 @@ function regalPage() {
 }
 function view() {
   const sess = S.session;
-  const handTxt = sess ? (STEP[sess.schritt] || sess.schritt || "–") + (sess.palette ? ", " + sess.palette : "") + (sess.schritt === "gehe" || sess.schritt === "platz" ? (z => z ? " → " + z : "")((S.pallets[sess.palette] || {}).geplant || sess.ziel) : "") : "–";
+  const handTxt = store.mode !== "geteilt" ? "nicht verbunden" : sess ? (STEP[sess.schritt] || sess.schritt || "–") + (sess.palette ? ", " + sess.palette : "") + (sess.schritt === "gehe" || sess.schritt === "platz" ? (z => z ? " → " + z : "")((S.pallets[sess.palette] || {}).geplant || sess.ziel) : "") : "–";
   return h("div", { class: "app" },
     topbar(handTxt),
     V.banner ? h("p", { class: "banner flat", text: V.banner }) : null,

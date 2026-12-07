@@ -59,6 +59,7 @@ function openLocal() {
     async fotoSpeichern(palette, foto) { try { localStorage.setItem(FOTO + palette, JSON.stringify({ ...foto, ts: Date.now() })); } catch (e) { /* Speicher voll: Foto entfällt */ } },
     async fotoLaden(palette) { try { return JSON.parse(localStorage.getItem(FOTO + palette)) || null; } catch (e) { return null; } },
     async hoeheSchaetzen() { return { ok: false, fehler: "nicht_verbunden", text: "Nicht verbunden: ohne Schätzung." }; },
+    async auffrischen() {},
     close() {},
   };
 }
@@ -171,6 +172,16 @@ async function openShared(cfg, onRemote, onError) {
       if (bad) onError(bad.error);
       await sb.from("fotos").delete().neq("palette", ""); // fehlt die Tabelle noch, ist das kein Fehler für den Rest
       await loadAll();
+    },
+    // Vor einer Entscheidung am Handheld: diese Palette und die für sie reservierten Plätze frisch aus der Datenbank holen.
+    // Schützt davor, mit einem alten Stand zu rechnen (Handy war im Hintergrund, das Büro hat inzwischen den Platz geändert).
+    async auffrischen(palette) {
+      try {
+        await queue;
+        const [pa, pl] = await Promise.all([sb.from("paletten").select("*").eq("id", palette).maybeSingle(), sb.from("plaetze").select("*").eq("reserviert", palette)]);
+        if (pa.data) { const p = normPal(pa.data); state.pallets[p.id] = p; snap.set("p:" + p.id, JSON.stringify(p)); }
+        for (const r of pl.data || []) { const s = normSlot(r); state.slots[s.code] = s; snap.set("s:" + s.code, JSON.stringify(s)); }
+      } catch (e) { /* ohne Netz: mit dem vorhandenen Stand weiter */ }
     },
     // Foto der Höhenmessung (klein) samt Schätzung. Eigene Tabelle, nicht in den Live-Updates: der Rechner holt es bei Bedarf.
     async fotoSpeichern(palette, foto) {
