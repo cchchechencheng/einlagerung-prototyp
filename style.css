@@ -1,15 +1,15 @@
 /* ===== Theme tokens ===== */
 :root {
-  --bg: #f3f3f1;
+  --bg: #f4f6f8;
   --panel: #ffffff;
-  --fg: #1a1a1a;
-  --muted: #6b6b6b;
-  --faint: #8c8c8c;
-  --line: #d9d9d7;
-  --soft: #ebebe8;
-  --ink: #1a1a1a;
+  --fg: #17202a;
+  --muted: #5d6976;
+  --faint: #8792a0;
+  --line: #d9dfe6;
+  --soft: #eef1f5;
+  --ink: #17202a;
   --ink-fg: #ffffff;
-  --cand: #bdbdbb;
+  --cand: #c5ced8;
   --warn: #b4410c;
   --l4: #56B4E9;
   --l3: #E08A00;
@@ -17,11 +17,11 @@
   --l1: #009E73;
   --font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   /* Zustände (siehe docs/ui-zustaende.md) */
-  --hover: #efefed;
-  --sel: #e2e2df;
-  --press: #d6d6d2;
+  --hover: #f1f4f8;
+  --sel: #e3e9f0;
+  --press: #d6dee8;
   --focus: #1f5fbf;
-  --ink-hover: #3a3a3a;
+  --ink-hover: #2f3b48;
   --occ: #dce8f5;
   --occ-fg: #17324f;
   --occ-line: #b9cfe6;
@@ -30,23 +30,23 @@
 /* Dunkel nur auf Wunsch (Schalter), sonst immer hell wie die Entwürfe */
 :root[data-theme="dark"] {
     color-scheme: dark;
-    --bg: #121212;
-    --panel: #1c1c1c;
-    --fg: #ececec;
-    --muted: #a2a2a2;
-    --faint: #8a8a8a;
-    --line: #383838;
-    --soft: #262626;
-    --ink: #ececec;
-    --ink-fg: #141414;
-    --cand: #5a5a5a;
+    --bg: #11151a;
+    --panel: #181d23;
+    --fg: #e8edf3;
+    --muted: #9aa6b2;
+    --faint: #7d8894;
+    --line: #2c343d;
+    --soft: #1f262e;
+    --ink: #e8edf3;
+    --ink-fg: #11151a;
+    --cand: #3b4651;
     --warn: #fb923c;
     --l2: #9b7ad6;
-    --hover: #242424;
-    --sel: #303030;
-    --press: #3b3b3b;
+    --hover: #1f262e;
+    --sel: #28313b;
+    --press: #333e4a;
     --focus: #7fb0ff;
-    --ink-hover: #cfcfcf;
+    --ink-hover: #c9d2dc;
     --occ: #22364c;
     --occ-fg: #e3edf8;
     --occ-line: #34506d;

@@ -42,9 +42,9 @@ body { padding: 0; }
 table { border-collapse: collapse; width: 100%; font-size: 14px; }
 th { text-align: left; font-size: 12px; font-weight: 600; color: var(--faint); padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
 td { padding: 8px; border-bottom: 1px solid var(--soft); white-space: nowrap; }
-tr.row { cursor: pointer; }
-tr.row:hover td, tr.row.sel td { background: var(--soft); }
-tr.row.sel td { font-weight: 600; }
+tr.trow { cursor: pointer; }
+tr.trow:hover td, tr.trow.sel td { background: var(--soft); }
+tr.trow.sel td { font-weight: 600; }
 .pill { display: inline-block; border-radius: 999px; padding: 2px 8px; font-size: 12px; font-weight: 600; border: 1px solid var(--line); color: var(--muted); }
 .pill.eingelagert { background: var(--ink); color: var(--ink-fg); border-color: var(--ink); }
 .pill.unterwegs { border-color: var(--fg); color: var(--fg); }
@@ -75,11 +75,11 @@ td.sn { font-weight: 600; }
 .gang:focus-visible, .cell:focus-visible, .regal-scroll:focus-visible { outline: 3px solid var(--l4); outline-offset: 2px; }
 .regal-wrap { min-width: 0; display: flex; flex-direction: column; gap: 8px; }
 .regal-wrap h3 { margin: 0; font-size: 15px; }
-.regal-scroll { position: relative; overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--soft); }
+.regal-scroll { position: relative; overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
 .regal-grid { display: grid; gap: 8px 12px; padding: 12px; width: max-content; }
-.rg-corner { position: sticky; left: 0; z-index: 2; background: var(--soft); }
+.rg-corner { position: sticky; left: 0; z-index: 2; background: var(--panel); }
 .rg-feld { font-size: 14px; font-weight: 700; color: var(--muted); text-align: center; }
-.rg-lab { position: sticky; left: 0; z-index: 2; background: var(--soft); display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); padding-right: 8px; }
+.rg-lab { position: sticky; left: 0; z-index: 2; background: var(--panel); display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); padding-right: 8px; }
 .rg-lab i { width: 6px; align-self: stretch; border-radius: 3px; }
 .rg-lab b { font-size: 17px; color: var(--fg); }
 .rg-fach { display: flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: var(--panel); }
@@ -140,7 +140,7 @@ td.sn { font-weight: 600; }
 .col-head select { font: inherit; font-size: 13px; color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; }
 .col-scroll { flex: 1; min-height: 0; overflow: auto; }
 .col-scroll table { width: 100%; }
-.col-scroll thead th { position: sticky; top: 0; background: var(--panel); z-index: 1; padding-left: 20px; }
+.col-scroll thead th { position: sticky; top: 0; background: var(--panel); z-index: 1; }
 .col-scroll td:first-child, .col-scroll th:first-child { padding-left: 20px; }
 .col-left .verlauf { border-top: 1px solid var(--line); padding: 10px 20px; max-height: 40%; overflow: auto; }
 .col-right { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
@@ -187,23 +187,23 @@ td.sn { font-weight: 600; }
 /* ===== Zustände (WMS) – gleiche Regeln wie style.css ===== */
 .nav-title { font-size: 12px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--muted); padding: 0 10px 4px; }
 .nav-item, .gang, .seg button { border: 0; background: none; box-shadow: none; border-radius: 6px; transition: background-color .12s; }
-.nav-item:hover:not(.off), .gang:hover, .seg button:hover, tr.row:hover td { background: var(--hover); }
-.nav-item.on, .gang.on, .seg button[aria-pressed="true"], tr.row.sel td { background: var(--sel); color: var(--fg); font-weight: 600; box-shadow: none; }
-.nav-item:active:not(.off), .gang:active, .seg button:active, tr.row:active td { background: var(--press); }
+.nav-item:hover:not(.off), .gang:hover, .seg button:hover, tr.trow:hover td { background: var(--hover); }
+.nav-item.on, .gang.on, .seg button[aria-pressed="true"], tr.trow.sel td { background: var(--sel); color: var(--fg); font-weight: 600; box-shadow: none; }
+.nav-item:active:not(.off), .gang:active, .seg button:active, tr.trow:active td { background: var(--press); }
 .nav-item:focus-visible, .gang:focus-visible, .seg button:focus-visible, .conn-btn:focus-visible, .theme-btn:focus-visible, .top-search:focus-visible, .top-select:focus-visible, #lief:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .nav-item.off { color: var(--faint); background: none; cursor: default; }
 .seg { background: none; border: 1px solid var(--line); padding: 2px; }
 .gang { padding: 6px 4px; }
 .gang-bar { width: 100%; }
 .conn-btn:hover, .theme-btn:hover { background: var(--hover); }
-tr.row td { transition: background-color .12s; }
-tr.row:focus-visible td { outline: none; }
+tr.trow td { transition: background-color .12s; }
+tr.trow:focus-visible td { outline: none; }
 /* Regalzellen: die Fläche trägt Daten (belegt, Umschlag, MHD) – darum hier Auswahl als Rahmen, nicht als Fläche */
 .regal-grid .cell:hover { box-shadow: inset 0 0 0 1px var(--muted); }
 .regal-grid .cell.sel, .regal-grid .cell.sel:hover { outline: none; box-shadow: inset 0 0 0 3px var(--fg); }
 .regal-grid .cell.res.sel, .regal-grid .cell.chk.sel { box-shadow: inset 0 0 0 3px var(--fg), inset 0 0 0 5px var(--panel); }
 .regal-grid .cell:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
-@media (prefers-reduced-motion: reduce) { .nav-item, .gang, .seg button, tr.row td { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .nav-item, .gang, .seg button, tr.trow td { transition: none; } }
 
 /* Navigation links: zwei Ebenen. Ebene 1 = Bereich (aufklappbar), Ebene 2 = Seite (eingerückt). */
 .sidenav { gap: 6px; padding: 12px 8px; }

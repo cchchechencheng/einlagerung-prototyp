@@ -238,7 +238,7 @@ function einlagerungPage() {
         h("p", { class: "muted", text: unter })),
       h("div", { class: "col-scroll", id: "list-scroll" }, h("table", null,
         h("thead", null, h("tr", null, ["SN", "Palette", "Höhe", "Platz", "Status"].map(t => h("th", { text: t })))),
-        h("tbody", null, rows.length ? rows.slice(0, 600).map(p => h("tr", { class: "row" + (V.sel === p.id ? " sel" : ""), onclick: () => selectPallet(p.id) },
+        h("tbody", null, rows.length ? rows.slice(0, 600).map(p => h("tr", { class: "trow" + (V.sel === p.id ? " sel" : ""), onclick: () => selectPallet(p.id) },
           h("td", { class: "sn", text: p.artikel || "–" }), h("td", { class: "muted", text: p.id }),
           h("td", null, p.hoehe != null ? fmtM(p.hoehe) : h("span", { class: "faint", text: fmtM(p.hoehe_erwartet) })),
           h("td", { text: p.gescannt || p.geplant || "–" }), h("td", null, pills(p))))
