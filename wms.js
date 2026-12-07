@@ -196,12 +196,8 @@ function leerSeite() {
 }
 const mandantVon = p => (p.lieferung && LIEFERUNGEN[p.lieferung] && LIEFERUNGEN[p.lieferung].mandant) || null;
 function topbar(handTxt) {
-  const mandanten = [...new Set(Object.values(LIEFERUNGEN).map(l => l.mandant))].sort();
   return h("header", { class: "appbar" },
     h("b", { class: "brand", text: "Lagerverwaltung" }),
-    h("select", { id: "mandant", class: "top-select", "aria-label": "Mandant", onchange: e => { V.mandant = e.target.value; V.filter = null; render(); } },
-      h("option", { value: "alle", selected: V.mandant === "alle" ? true : null }, "Alle Mandanten"),
-      mandanten.map(m => h("option", { value: m, selected: V.mandant === m ? true : null }, m))),
     h("input", { type: "search", id: "suche", class: "top-search", placeholder: "Suche: SN, Palette, Platz", value: V.q, "aria-label": "Suche nach SN, Palette oder Platz", oninput: e => { V.q = e.target.value; render(); } }),
     h("div", { class: "appbar-right" },
       h("span", { class: "live" }, h("span", { class: "muted", text: "Handheld" }), h("b", { text: handTxt })),
@@ -226,7 +222,7 @@ function einlagerungPage() {
   const done = rows.filter(p => p.status === "eingelagert").length;
   const L = LIEFERUNGEN[V.filter];
   const titel = V.q.trim() ? "Suche „" + V.q.trim() + "“" : V.filter === "alle" ? "Gesamter Bestand" : "Lieferung " + V.filter;
-  const unter = (L && !V.q.trim() ? L.mandant + ", " + L.kanal + ", Ankunft " + L.ankunft + ". " : "") + rows.length + " Paletten, " + done + " eingelagert";
+  const unter = (L && !V.q.trim() ? L.kanal + ", Ankunft " + L.ankunft + ". " : "") + rows.length + " Paletten, " + done + " eingelagert";
   return h("div", { class: "workspace" },
     h("aside", { class: "col-left", "aria-label": "Paletten" },
       h("div", { class: "col-head" },
