@@ -31,6 +31,8 @@ tr.row.sel td { font-weight: 600; }
 .pill.unterwegs { border-color: var(--fg); color: var(--fg); }
 .pill.erfasst { border-color: var(--fg); color: var(--fg); border-style: dashed; }
 .pill.problem, .pill.pruefen { color: var(--warn); border-color: var(--warn); }
+td.sn { font-weight: 600; }
+.pane-head .sub { margin: 2px 0 0; font-size: 13px; }
 .detail { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 16px; font-size: 14px; margin: 0; }
 .detail dt { color: var(--faint); }
 .detail dd { margin: 0; font-weight: 500; }

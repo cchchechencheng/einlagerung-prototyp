@@ -41,12 +41,16 @@ function pills(p) {
 function deskCell(s) {
   const selP = V.sel && S.pallets[V.sel];
   const isSel = (selP && (selP.geplant === s.code || selP.gescannt === s.code)) || V.selSlot === s.code;
+  // Im Regal steht die SN (was liegt hier); die Palettennummer steht im Hinweis und in den Details.
+  const pal = id => (id && id !== "unbekannt" && S.pallets[id]) || null;
+  const pb = pal(s.belegt), pr = pal(s.reserviert);
   let cls = "cell", main = "", sub = "";
-  if (s.belegt) { cls += " occ"; main = s.belegt === "unbekannt" ? "unbekannt" : s.belegt; }
-  else if (s.reserviert) { cls += " res"; main = s.reserviert; sub = "reserviert"; }
+  if (s.belegt) { cls += " occ"; main = s.belegt === "unbekannt" ? "unbekannt" : (pb && pb.artikel) || s.belegt; }
+  else if (s.reserviert) { cls += " res"; main = (pr && pr.artikel) || s.reserviert; sub = "reserviert"; }
   if (s.pruefen) { cls += " chk"; sub = "prüfen"; }
   if (isSel) cls += " sel";
-  const label = s.code + ": " + (s.belegt ? (s.belegt === "unbekannt" ? "belegt, Palette unbekannt" : "belegt mit " + s.belegt) : s.reserviert ? "reserviert für " + s.reserviert : "frei") + (s.pruefen ? ", prüfen" : "") + ", Fachhöhe " + fmtM(s.hmax);
+  const wer = p => p ? "SN " + (p.artikel || "–") + ", Palette " + p.id : "";
+  const label = s.code + ": " + (s.belegt ? (s.belegt === "unbekannt" ? "belegt, Palette unbekannt" : "belegt, " + wer(pb)) : s.reserviert ? "reserviert, " + wer(pr) : "frei") + (s.pruefen ? ", prüfen" : "") + ", Fachhöhe " + fmtM(s.hmax);
   return h("button", { class: cls, id: "c-" + s.code, title: label, "aria-label": label, onclick: () => {
     if (s.belegt && s.belegt !== "unbekannt") { V.sel = s.belegt; V.selSlot = null; }
     else if (s.reserviert) { V.sel = s.reserviert; V.selSlot = null; }
@@ -109,9 +113,8 @@ function detail() {
   }
   const p = V.sel && S.pallets[V.sel];
   if (!p) return h("section", { class: "pane" }, h("p", { class: "muted", text: "Palette in der Liste oder im Regal anklicken." }));
-  const kids = [h("div", { class: "pane-head" }, h("h2", { text: p.id }), h("div", null, pills(p))),
+  const kids = [h("div", { class: "pane-head" }, h("div", null, h("h2", { text: "SN " + (p.artikel || "–") }), h("p", { class: "muted sub", text: "Palette " + p.id })), h("div", null, pills(p))),
     h("dl", { class: "detail" },
-      h("dt", { text: "Artikel" }), h("dd", { text: p.artikel || "–" }),
       h("dt", { text: "Höhe" }), h("dd", { text: p.hoehe != null ? fmtM(p.hoehe) + ", am Handheld bestätigt" : fmtM(p.hoehe_erwartet) + ", erwartet" }),
       h("dt", { text: "Platz" }), h("dd", { text: p.gescannt ? p.gescannt + (p.pruefen ? ", vermutet" : ", gescannt") : p.geplant ? p.geplant + ", geplant" : "–" }),
       p.grund ? [h("dt", { text: "Warum" }), h("dd", { text: p.grund })] : null,
@@ -167,9 +170,9 @@ function view() {
           h("div", { class: "filt" }, liefs.map(l => h("button", { "aria-pressed": String(V.filter === l), onclick: () => { V.filter = l; render(); } }, "Lieferung " + l)),
             h("button", { "aria-pressed": String(V.filter === "alle"), onclick: () => { V.filter = "alle"; render(); } }, "Alle"))),
         h("div", { class: "tablewrap" }, h("table", null,
-          h("thead", null, h("tr", null, ["Palette", "Artikel", "Höhe", "Platz", "Status"].map(t => h("th", { text: t })))),
+          h("thead", null, h("tr", null, ["SN", "Palette", "Höhe", "Platz", "Status"].map(t => h("th", { text: t })))),
           h("tbody", null, rows.length ? rows.map(p => h("tr", { class: "row" + (V.sel === p.id ? " sel" : ""), onclick: () => selectPallet(p.id) },
-            h("td", { text: p.id }), h("td", { text: p.artikel || "" }),
+            h("td", { class: "sn", text: p.artikel || "–" }), h("td", { class: "muted", text: p.id }),
             h("td", null, p.hoehe != null ? fmtM(p.hoehe) : h("span", { class: "faint", text: fmtM(p.hoehe_erwartet) })),
             h("td", { text: p.gescannt || p.geplant || "–" }), h("td", null, pills(p))))
             : h("tr", null, h("td", { colspan: "5", class: "muted", text: "Keine Paletten." })))))),
