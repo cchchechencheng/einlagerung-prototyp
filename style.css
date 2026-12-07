@@ -186,6 +186,7 @@ summary:focus-visible {
 .muted { color: var(--muted); }
 .note { color: var(--muted); font-size: 15px; margin: 0; }
 .err { color: var(--warn); font-weight: 600; font-size: 14px; margin: 0; }
+.banner { background: var(--warn); color: #fff; padding: 8px 12px; border-radius: 8px; font-size: 14px; font-weight: 600; margin: 0; }
 .q { font-size: 26px; font-weight: 700; margin: 0; }
 .big { font-size: 42px; font-weight: 700; letter-spacing: .5px; line-height: 1.1; }
 .done { font-size: 46px; font-weight: 700; }

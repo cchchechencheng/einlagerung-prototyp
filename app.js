@@ -1,11 +1,16 @@
-import { load, save, reset } from "./store.js";
+import { open, getConfig, setConfig } from "./store.js";
 import { Scanner } from "./camera.js";
 import { analyzeMark, SHAPE_NAMES } from "./mark.js";
 import { downloadCsv } from "./export.js";
 
 const app = document.getElementById("app");
-let S = load();
-const H = { step: "aufgaben", pid: null, err: "", note: "", cands: [], b: null, edit: false, confirmReset: false };
+const H = { step: "aufgaben", pid: null, err: "", note: "", cands: [], b: null, edit: false, confirmReset: false, banner: "" };
+const camStep = () => H.step === "palette" || H.step === "platz";
+const store = await open(
+  () => { if (!camStep()) render(); },
+  e => { H.banner = "Verbindungsproblem: " + ((e && (e.message || e.code)) || "unbekannt"); if (!camStep()) render(); }
+);
+const S = store.state;
 
 const COL = { 4: "var(--l4)", 3: "var(--l3)", 2: "var(--l2)", 1: "var(--l1)" };
 const norm = v => String(v == null ? "" : v).trim().toUpperCase();
@@ -63,7 +68,7 @@ function log(typ, palette, platz, ergebnis) {
   S.events.push({ ts: Date.now(), typ, palette: palette || null, platz: platz || null, ergebnis: ergebnis || "" });
   if (S.events.length > 5000) S.events.splice(0, S.events.length - 5000);
 }
-const commit = () => save(S);
+const commit = () => { store.commit(); };
 
 /* ---------- Regeln ---------- */
 function pickSlot(hgt, exclude = []) {
@@ -85,6 +90,8 @@ function candidates(B, exclude) {
 function go(step) {
   if (step !== H.step) stopCam();
   H.step = step; H.err = ""; H.edit = false; render();
+  const p = H.pid && S.pallets[H.pid];
+  store.setSession({ schritt: step, palette: H.pid, ziel: p ? p.geplant : null, hinweis: H.note });
 }
 function onPallet(v) {
   if (!v) return;
@@ -292,9 +299,24 @@ function view() {
       h("div", { class: "tools" },
         h("button", { class: "link", onclick: () => downloadCsv(S.events) }, "Protokoll exportieren (" + S.events.length + ")"),
         H.confirmReset
-          ? h("span", { class: "row" }, h("button", { class: "link warn", onclick: () => { S = reset(); H.confirmReset = false; render(); } }, "Ja, alles zurücksetzen"), h("button", { class: "link", onclick: () => { H.confirmReset = false; render(); } }, "Abbrechen"))
-          : h("button", { class: "link", onclick: () => { H.confirmReset = true; render(); } }, "Testdaten zurücksetzen"))
+          ? h("span", { class: "row" }, h("button", { class: "link warn", onclick: async () => { H.confirmReset = false; await store.reset(); render(); } }, "Ja, alles zurücksetzen"), h("button", { class: "link", onclick: () => { H.confirmReset = false; render(); } }, "Abbrechen"))
+          : h("button", { class: "link", onclick: () => { H.confirmReset = true; render(); } }, "Testdaten zurücksetzen"),
+        h("button", { class: "link", onclick: () => go("verbindung") }, store.mode === "geteilt" ? "Verbunden mit allen Geräten" : "Nur dieses Gerät: Verbindung einrichten"))
     ], h("button", { class: "btn primary block", disabled: !keys.length, onclick: () => go("palette") }, "Starten"));
+  }
+  if (st === "verbindung") {
+    const cfg = getConfig() || {};
+    return screen("Verbindung", () => go("aufgaben"), [
+      h("p", { class: "muted", text: "Projekt-URL und anon key aus Supabase (Project Settings → API). Sie bleiben nur auf diesem Gerät gespeichert." }),
+      h("input", { type: "text", id: "cfg-url", class: "field", placeholder: "https://….supabase.co", value: cfg.url || "", autocomplete: "off", spellcheck: "false" }),
+      h("input", { type: "password", id: "cfg-key", class: "field", placeholder: "anon key", value: cfg.key || "", autocomplete: "off" }),
+      store.mode === "geteilt" ? h("button", { class: "link warn", onclick: () => { setConfig(null); location.reload(); } }, "Trennen: nur noch dieses Gerät") : null,
+      err
+    ], h("button", { class: "btn primary block", onclick: () => {
+      const url = document.getElementById("cfg-url").value.trim(), key = document.getElementById("cfg-key").value.trim();
+      if (!/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/.test(url) || key.length < 20) { H.err = "Bitte eine Projekt-URL wie https://abcd.supabase.co und den anon key eintragen."; return render(); }
+      setConfig({ url: url.replace(/\/$/, ""), key }); location.reload();
+    } }, "Speichern und verbinden"));
   }
   if (st === "palette") return screen("Palette", () => go("aufgaben"), [camView("palette"), err, manualEntry("m-pal", onPallet)]);
   if (!p) { H.step = "aufgaben"; return view(); }
@@ -346,7 +368,9 @@ function view() {
   return screen("Aufgaben", null, h("p", { class: "muted", text: "Keine Aufgabe" }));
 }
 function render() {
-  app.replaceChildren(view());
+  const v = view();
+  if (H.banner) { const b = h("p", { class: "banner", text: H.banner }); v.querySelector(".body")?.prepend(b); }
+  app.replaceChildren(v);
 }
 window.addEventListener("pagehide", stopCam);
 document.addEventListener("visibilitychange", () => { if (document.hidden) stopCam(); else if (H.step === "palette" || H.step === "platz") render(); });
