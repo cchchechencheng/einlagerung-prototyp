@@ -221,3 +221,7 @@ tr.row:focus-visible td { outline: none; }
 .leer-seite { padding: 40px; gap: 12px; align-items: flex-start; }
 .leer-seite h1 { margin: 0; font-size: 22px; }
 .leer-seite p { margin: 0; }
+
+/* Belegt (Ansicht SN): helles Blau statt Schwarz */
+.regal-grid .cell.occ { background: var(--occ); color: var(--occ-fg); border-right-color: var(--occ-line); }
+.legend i.occ { background: var(--occ); border-color: var(--occ-line); }
