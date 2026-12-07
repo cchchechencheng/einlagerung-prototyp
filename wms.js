@@ -72,7 +72,7 @@ function gangList() {
     const occ = ss.filter(s => s.belegt).length;
     const busy = ss.some(s => s.reserviert || s.pruefen);
     return h("button", { class: "gang" + (V.gang === g ? " on" : ""), "aria-pressed": String(V.gang === g), "aria-label": "Gang " + g + ", " + occ + " von " + ss.length + " Plätzen belegt" + (busy ? ", offene Vorgänge" : ""), onclick: () => { V.gang = g; V.scrollTo = null; render(); } },
-      h("b", { text: g }), h("span", { class: "gang-occ", text: occ + " / " + ss.length }),
+      h("b", { text: g }), h("span", { class: "gang-occ", text: Math.round(occ / ss.length * 100) + " %" }),
       h("span", { class: "gang-bar" }, h("i", { style: "width:" + Math.round(occ / ss.length * 100) + "%" })),
       busy ? h("span", { class: "gang-dot" }) : null);
   }));
@@ -177,27 +177,29 @@ function view() {
       h("div", { class: "live" }, h("span", { class: "dot" + (store.mode === "geteilt" ? " on" : "") }), h("span", { class: "muted", text: "Handheld:" }), h("b", { text: handTxt }), sess && sess.ts ? h("span", { class: "faint", text: fmtT(sess.ts) }) : null)),
     V.banner ? h("p", { class: "banner", text: V.banner }) : null,
     store.mode === "lokal" ? connect() : null,
-    h("section", { class: "pane" },
-      h("div", { class: "pane-head" }, h("h2", { text: "Lager" }), modeSwitch()),
-      legend(),
-      h("div", { class: "lager" }, gangList(), h("div", { class: "regal-wrap" }, h("h3", { text: "Gang " + V.gang }), regal(V.gang)))),
-    h("div", { class: "grid2" },
-      h("section", { class: "pane" },
-        h("div", { class: "pane-head" }, h("h2", { text: "Paletten" }),
-          h("div", { class: "filt" }, liefs.map(l => h("button", { "aria-pressed": String(V.filter === l), onclick: () => { V.filter = l; render(); } }, "Lieferung " + l)),
-            h("button", { "aria-pressed": String(V.filter === "alle"), onclick: () => { V.filter = "alle"; render(); } }, "Alle"))),
-        h("div", { class: "tablewrap" }, h("table", null,
-          h("thead", null, h("tr", null, ["SN", "Palette", "Höhe", "Platz", "Status"].map(t => h("th", { text: t })))),
-          h("tbody", null, rows.length ? rows.map(p => h("tr", { class: "row" + (V.sel === p.id ? " sel" : ""), onclick: () => selectPallet(p.id) },
-            h("td", { class: "sn", text: p.artikel || "–" }), h("td", { class: "muted", text: p.id }),
-            h("td", null, p.hoehe != null ? fmtM(p.hoehe) : h("span", { class: "faint", text: fmtM(p.hoehe_erwartet) })),
-            h("td", { text: p.gescannt || p.geplant || "–" }), h("td", null, pills(p))))
-            : h("tr", null, h("td", { colspan: "5", class: "muted", text: "Keine Paletten." })))))),
-      detail()),
-    h("section", { class: "pane" },
-      h("div", { class: "pane-head" }, h("h2", { text: "Protokoll" }), h("button", { class: "btn", onclick: () => downloadCsv(S.events) }, "Als CSV exportieren")),
-      h("div", { class: "log" }, events.length ? events.map(e => h("div", null, h("time", { text: fmtT(e.ts) }), h("span", { text: [e.palette, e.platz, e.ergebnis].filter(Boolean).join("  ") }), h("span", { class: "faint", text: e.typ })))
-        : h("p", { class: "muted", text: "Noch nichts passiert." }))));
+    h("div", { class: "cols" },
+      h("div", { class: "col" },
+        h("section", { class: "pane" },
+          h("div", { class: "pane-head" }, h("h2", { text: "Paletten" }),
+            h("div", { class: "filt" }, liefs.map(l => h("button", { "aria-pressed": String(V.filter === l), onclick: () => { V.filter = l; render(); } }, "Lieferung " + l)),
+              h("button", { "aria-pressed": String(V.filter === "alle"), onclick: () => { V.filter = "alle"; render(); } }, "Alle"))),
+          h("div", { class: "tablewrap" }, h("table", null,
+            h("thead", null, h("tr", null, ["SN", "Palette", "Höhe", "Platz", "Status"].map(t => h("th", { text: t })))),
+            h("tbody", null, rows.length ? rows.map(p => h("tr", { class: "row" + (V.sel === p.id ? " sel" : ""), onclick: () => selectPallet(p.id) },
+              h("td", { class: "sn", text: p.artikel || "–" }), h("td", { class: "muted", text: p.id }),
+              h("td", null, p.hoehe != null ? fmtM(p.hoehe) : h("span", { class: "faint", text: fmtM(p.hoehe_erwartet) })),
+              h("td", { text: p.gescannt || p.geplant || "–" }), h("td", null, pills(p))))
+              : h("tr", null, h("td", { colspan: "5", class: "muted", text: "Keine Paletten." })))))),
+        h("section", { class: "pane" },
+          h("div", { class: "pane-head" }, h("h2", { text: "Protokoll" }), h("button", { class: "btn", onclick: () => downloadCsv(S.events) }, "Als CSV exportieren")),
+          h("div", { class: "log" }, events.length ? events.map(e => h("div", null, h("time", { text: fmtT(e.ts) }), h("span", { text: [e.palette, e.platz, e.ergebnis].filter(Boolean).join("  ") }), h("span", { class: "faint", text: e.typ })))
+            : h("p", { class: "muted", text: "Noch nichts passiert." })))),
+      h("div", { class: "col" },
+        h("section", { class: "pane" },
+          h("div", { class: "pane-head" }, h("h2", { text: "Regal Gang " + V.gang }), modeSwitch()),
+          legend(),
+          h("div", { class: "lager" }, gangList(), h("div", { class: "regal-wrap" }, regal(V.gang)))),
+        detail())));
 }
 function render() {
   const old = document.getElementById("regal-scroll");
