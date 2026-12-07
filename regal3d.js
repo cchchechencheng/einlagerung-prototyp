@@ -162,7 +162,7 @@ function bauen() {
   Object.assign(B, { lang, oben });
 
   // Flächen: ein Netz mit Farben je Ecke. Oben heller, vorn Grundton, Seiten dunkler.
-  const voll = { pos: [], col: [] }, glas = { pos: [], col: [] };
+  const voll = { pos: [], col: [] }, glas = { pos: [], col: [] }, moeglich = { pos: [], col: [] };
   const quader = (S, x0, y0, z0, w, h, t, farbe) => {
     const x1 = x0 + w, y1 = y0 + h, z1 = z0 + t;
     const o = lin(mix(farbe, weiss, 0.22)), v = lin(farbe), s = lin(mix(farbe, schwarz, 0.12));
@@ -197,7 +197,7 @@ function bauen() {
   }
 
   // Paletten mit Ware: Höhe wie gemessen, Farbe wie in der Vorderansicht
-  const dick = { sel: [], chk: [], res: [] };
+  const dick = { sel: [], chk: [], res: [], kand: [] }, panel = rgb("--panel");
   B.faecher = [];
   for (const f of d.faecher) {
     const cx = mitteX(f), y0 = basis[f.ebene];
@@ -209,10 +209,12 @@ function bauen() {
       quader(glas, ...last, rgb(klasse ? FLAECHE[klasse] : "--occ"));
       kanten(dick.res, ...last);
     } else if (last && (klasse || f.belegt)) {
-      const farbe = rgb(FLAECHE[klasse] || "--occ");
+      // Beim Platzwählen treten alle Paletten zurück, damit die möglichen Fächer auffallen
+      const farbe = f.aus ? mix(rgb(FLAECHE[klasse] || "--occ"), panel, 0.6) : rgb(FLAECHE[klasse] || "--occ");
       quader(voll, ...last, farbe);
-      rand(...last, mix(farbe, fg, 0.42));
+      rand(...last, mix(farbe, fg, f.aus ? 0.18 : 0.42));
     }
+    if (f.kand) { const fach = B.faecher[B.faecher.length - 1].fach; quader(moeglich, ...fach, rgb("--muted")); kanten(dick.kand, ...fach); }
     if (f.chk) kanten(dick.chk, ...(last || B.faecher[B.faecher.length - 1].fach));
     if (f.sel) kanten(dick.sel, ...B.faecher[B.faecher.length - 1].fach);
   }
@@ -226,6 +228,7 @@ function bauen() {
   };
   netz(voll, new T.MeshBasicMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
   netz(glas, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.38, depthWrite: false }));
+  netz(moeglich, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.16, depthWrite: false }));
 
   const linie = (pos, opt, col) => {
     if (!pos.length) return null;
@@ -235,6 +238,7 @@ function bauen() {
     const o = new LineSegments2(g, m); if (opt.depthTest === false) o.renderOrder = 5; G.add(o); return o;
   };
   linie(duenn.pos, { vertexColors: true, linewidth: 1 }, duenn.col);
+  linie(dick.kand, { color: lin(rgb("--muted")), linewidth: 1 });
   linie(dick.res, { color: lin(fg), linewidth: 2 });
   linie(dick.chk, { color: lin(rgb("--warn")), linewidth: 3, depthTest: false });
   linie(dick.sel, { color: lin(fg), linewidth: 3, depthTest: false });

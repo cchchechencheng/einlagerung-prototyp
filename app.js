@@ -8,8 +8,18 @@ import { downloadCsv } from "./export.js";
 const app = document.getElementById("app");
 const H = { step: "aufgaben", pid: null, err: "", note: "", cands: [], b: null, edit: false, confirmReset: false, banner: "" };
 const camStep = () => H.step === "palette" || H.step === "platz";
+// Platz, der dem Menschen am Handheld gerade gezeigt wird. Ändert das Büro ihn, muss das auffallen.
+let zielGezeigt = null;
+function fernAenderung() {
+  const p = H.pid && S.pallets[H.pid];
+  if (p && (H.step === "gehe" || H.step === "platz") && zielGezeigt && p.geplant && p.geplant !== zielGezeigt) {
+    H.note = "Das Büro hat den Platz geändert."; buzz([80, 60, 80]);
+    return go("gehe");
+  }
+  if (!camStep()) render();
+}
 const store = await open(
-  () => { if (!camStep()) render(); },
+  () => fernAenderung(),
   e => { H.banner = "Verbindungsproblem: " + ((e && (e.message || e.code)) || "unbekannt"); if (!camStep()) render(); }
 );
 const S = store.state;
@@ -88,6 +98,7 @@ function go(step) {
   if (step !== H.step) stopCam();
   H.step = step; H.err = ""; H.edit = false; render();
   const p = H.pid && S.pallets[H.pid];
+  zielGezeigt = p && (step === "gehe" || step === "platz") ? p.geplant : null;
   store.setSession({ schritt: step, palette: H.pid, ziel: p ? p.geplant : null, hinweis: H.note });
 }
 function onPallet(v) {

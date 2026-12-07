@@ -17,6 +17,8 @@ Haupt-Knopf (schwarz): Hover etwas heller (`--ink-hover`). Gesperrt: graue Fläc
 
 **Regal in 3D:** dieselben Zustände, als Linien um den Quader. Hover: dünne Linie um das Fach in Grau. Gewählt: 3 px Linie um das Fach in Textfarbe. Prüfen: 3 px Linie in Warnfarbe. Reserviert: durchscheinender Quader mit 2 px Linie. Die Fläche des Quaders trägt dieselbe Farbe wie die Zelle in der Vorderansicht.
 
+**Platz von Hand wählen (Regal, beide Ansichten):** Mögliche Fächer bleiben klar und bekommen eine dünne Linie; alle anderen Fächer und Paletten treten zurück (blasser). Das gewählte Ziel trägt die 3 px Linie von „gewählt“. Keine neue Farbe.
+
 Farben sind nur Graustufen; Farbe bleibt den Daten vorbehalten (Ebenenfarben, Umschlag, Haltbarkeit, Warnung).
 
 ## Maße und Abstände

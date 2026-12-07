@@ -3,6 +3,7 @@ import { downloadCsv } from "./export.js";
 import { ARTIKEL, LIEFERUNGEN } from "./daten.js";
 import { theme, toggleTheme } from "./theme.js";
 import { regal3d } from "./regal3d.js";
+import { vorschlag } from "./planner.js";
 
 const app = document.getElementById("app");
 // Zuletzt gewählte Regalansicht (Vorderansicht oder 3D) bleibt auf diesem Gerät gemerkt.
@@ -10,7 +11,7 @@ function merkeAnsicht(v) {
   try { if (v) localStorage.setItem("einlagerung-ansicht", v); else return localStorage.getItem("einlagerung-ansicht") === "3d" ? "3d" : "vorn"; } catch (e) { /* ohne Speicher: Vorderansicht */ }
   return v || "vorn";
 }
-const V = { filter: null, sel: null, selSlot: null, banner: "", connErr: "", gang: "A", scrollTo: null, mode: "sn", connOpen: false, page: "einlagerung", mandant: "alle", q: "", navOpen: { Wareneingang: true, Lager: true }, ansicht: merkeAnsicht() };
+const V = { filter: null, sel: null, selSlot: null, banner: "", connErr: "", gang: "A", scrollTo: null, mode: "sn", connOpen: false, page: "einlagerung", mandant: "alle", q: "", navOpen: { Wareneingang: true, Lager: true }, ansicht: merkeAnsicht(), waehle: null };
 const store = await open(() => render(), e => { V.banner = "Verbindungsproblem: " + ((e && (e.message || e.code)) || "unbekannt"); render(); });
 const S = store.state;
 
@@ -63,12 +64,57 @@ function zelle(s) {
     if (!s.belegt && s.reserviert) { cls += " res"; sub = "reserviert"; }
   }
   if (s.pruefen) { cls += " chk"; sub = "prüfen"; }
-  if (isSel) cls += " sel";
+  // Platz von Hand wählen: mögliche Fächer bleiben klar, alle anderen treten zurück; markiert ist nur das gewählte Ziel
+  const W = V.waehle, wp = W && S.pallets[W.pid];
+  let kand = false, aus = false;
+  if (wp) { kand = !hindernis(s, wp) && s.code !== wp.geplant; aus = !kand && s.code !== wp.geplant; cls += kand ? " kand" : aus ? " aus" : ""; }
+  const gewaehlt = wp ? s.code === W.ziel : isSel;
+  if (gewaehlt) cls += " sel";
   const wer = p => p ? "SN " + (p.artikel || "–") + ", Palette " + p.id : "";
   const label = s.code + ": " + (s.belegt ? (s.belegt === "unbekannt" ? "belegt, Palette unbekannt" : "belegt, " + wer(pb)) : s.reserviert ? "reserviert, " + wer(pr) : "frei") + (s.pruefen ? ", prüfen" : "") + ", Fachhöhe " + fmtM(s.hmax);
-  return { cls, main, sub, label, isSel, p0 };
+  return { cls, main, sub, label, isSel: gewaehlt, p0, kand, aus };
+}
+// Höhe, mit der geplant wird: gemessen, sonst die erwartete
+const hoeheVon = p => p.hoehe != null ? p.hoehe : (p.hoehe_erwartet || 0);
+// Warum eine Palette nicht auf einen Platz kann (in Worten); null = sie passt.
+function hindernis(s, p) {
+  if (s.belegt) return "belegt";
+  if (s.reserviert && s.reserviert !== p.id) return "für " + s.reserviert + " reserviert";
+  if (s.hmax < hoeheVon(p)) return "zu niedrig, " + fmtM(s.hmax) + " für " + fmtM(hoeheVon(p));
+  return null;
+}
+// Das Büro legt den Platz fest. Steht in der Datenbank, das Handheld zeigt den neuen Platz sofort.
+function zuweisen(p, code) {
+  const neu = S.slots[code]; if (!neu || hindernis(neu, p)) return;
+  const plan = vorschlag(S.slots, S.pallets, p);
+  const alt = p.geplant && S.slots[p.geplant];
+  if (alt && alt.reserviert === p.id) alt.reserviert = null;
+  neu.reserviert = p.id; p.geplant = code; p.hinweis = "";
+  if (p.status === "problem") p.status = p.hoehe != null ? "unterwegs" : "erfasst";
+  p.grund = "Vom Büro zugewiesen" + (plan && plan.code !== code ? "; Der Plan hätte " + plan.code + " gewählt" : "");
+  log("zugewiesen", p.id, code, "vom Büro" + (alt && alt.code !== code ? ", vorher " + alt.code : ""));
+  store.commit();
+  V.waehle = null; V.sel = p.id; V.selSlot = null; V.gang = neu.gang; V.scrollTo = code;
+  render();
+}
+function waehlLeiste() {
+  const W = V.waehle, p = W && S.pallets[W.pid]; if (!p) return null;
+  return h("div", { class: "waehl", role: "status" },
+    h("div", null,
+      h("p", { text: W.ziel ? "Palette " + p.id + " auf " + W.ziel + " legen?" : "Platz für Palette " + p.id + " wählen: ein freies Fach anklicken, in das " + fmtM(hoeheVon(p)) + " passen." }),
+      W.fehler ? h("p", { class: "err", text: W.fehler }) : null),
+    h("div", { class: "actions" },
+      W.ziel ? h("button", { class: "btn primary", id: "waehl-ok", onclick: () => zuweisen(p, W.ziel) }, "Zuweisen") : null,
+      h("button", { class: "btn", id: "waehl-ab", onclick: () => { V.waehle = null; render(); } }, "Abbrechen")));
 }
 function fachWaehlen(s) {
+  if (V.waehle) {
+    const p = S.pallets[V.waehle.pid], grund = p && hindernis(s, p);
+    if (!p) V.waehle = null;
+    else if (grund) { V.waehle.ziel = null; V.waehle.fehler = s.code + " geht nicht: " + grund + "."; }
+    else { V.waehle.ziel = s.code; V.waehle.fehler = ""; }
+    return render();
+  }
   if (s.belegt && s.belegt !== "unbekannt") { V.sel = s.belegt; V.selSlot = null; }
   else if (s.reserviert) { V.sel = s.reserviert; V.selSlot = null; }
   else { V.sel = null; V.selSlot = s.code; }
@@ -85,7 +131,7 @@ function regal3dDaten(gang) {
     faecher: slots().filter(s => s.gang === gang).map(s => {
       const z = zelle(s), p = z.p0;
       const hoehe = p ? (p.hoehe != null ? p.hoehe : p.hoehe_erwartet) : s.belegt ? s.hmax * 0.7 : null;
-      return { code: s.code, feld: s.feld, ebene: s.ebene, pos: s.pos, hmax: s.hmax, cls: z.cls, label: z.label, hoehe, belegt: !!s.belegt, res: !s.belegt && !!s.reserviert, chk: !!s.pruefen, sel: z.isSel };
+      return { code: s.code, feld: s.feld, ebene: s.ebene, pos: s.pos, hmax: s.hmax, cls: z.cls, label: z.label, hoehe, belegt: !!s.belegt, res: !s.belegt && !!s.reserviert, chk: !!s.pruefen, sel: z.isSel, kand: z.kand, aus: z.aus };
     }) };
 }
 function gangList() {
@@ -167,11 +213,18 @@ function detail() {
         h("dt", { text: "Platz" }), h("dd", { text: p.gescannt ? p.gescannt + (p.pruefen ? ", vermutet" : ", gescannt") : p.geplant ? p.geplant + ", geplant" : "–" }),
         p.grund ? [h("dt", { text: "Warum hier" }), h("dd", null, h("ul", { class: "why" }, p.grund.split("; ").map(g => h("li", { text: g }))))] : null,
         p.hinweis ? [h("dt", { text: "Hinweis" }), h("dd", { text: p.hinweis })] : null),
-      p.pruefen ? h("div", { class: "actions" }, h("button", { class: "btn primary", onclick: () => {
-        p.pruefen = false; p.hinweis = "";
-        if (p.gescannt && S.slots[p.gescannt]) S.slots[p.gescannt].pruefen = false;
-        log("geprueft", p.id, p.gescannt, "Platz bestätigt"); store.commit(); render();
-      } }, "Platz bestätigen")) : null));
+      p.pruefen || p.status !== "eingelagert" ? h("div", { class: "actions" },
+        p.pruefen ? h("button", { class: "btn primary", onclick: () => {
+          p.pruefen = false; p.hinweis = "";
+          if (p.gescannt && S.slots[p.gescannt]) S.slots[p.gescannt].pruefen = false;
+          log("geprueft", p.id, p.gescannt, "Platz bestätigt"); store.commit(); render();
+        } }, "Platz bestätigen") : null,
+        // Noch nicht eingelagert: das Büro kann den Platz selbst festlegen (im Regal anklicken)
+        p.status !== "eingelagert" ? h("button", { class: "btn", id: "platz-waehlen", onclick: () => {
+          V.waehle = { pid: p.id, ziel: null, fehler: "" };
+          if (p.geplant && S.slots[p.geplant]) V.gang = S.slots[p.geplant].gang;
+          render();
+        } }, p.geplant ? "Platz ändern" : "Platz von Hand wählen") : null) : null));
 }
 function log(typ, palette, platz, ergebnis) { S.events.push({ ts: Date.now(), typ, palette, platz, ergebnis }); }
 
@@ -277,6 +330,7 @@ function regalZone() {
   return h("div", { class: "zone zone-regal" },
     h("div", { class: "pane-head" }, h("div", { class: "head-left" }, h("h2", { text: "Regal Gang " + V.gang }), ansichtSwitch()), modeSwitch()),
     legend(),
+    waehlLeiste(),
     h("div", { class: "lager" }, gangList(), h("div", { class: "regal-wrap" }, V.ansicht === "3d" ? regal3d(regal3dDaten(V.gang)) : regal(V.gang))));
 }
 function regalPage() {
@@ -285,7 +339,7 @@ function regalPage() {
 }
 function view() {
   const sess = S.session;
-  const handTxt = sess ? (STEP[sess.schritt] || sess.schritt || "–") + (sess.palette ? ", " + sess.palette : "") + (sess.ziel && (sess.schritt === "gehe" || sess.schritt === "platz") ? " → " + sess.ziel : "") : "–";
+  const handTxt = sess ? (STEP[sess.schritt] || sess.schritt || "–") + (sess.palette ? ", " + sess.palette : "") + (sess.schritt === "gehe" || sess.schritt === "platz" ? (z => z ? " → " + z : "")((S.pallets[sess.palette] || {}).geplant || sess.ziel) : "") : "–";
   return h("div", { class: "app" },
     topbar(handTxt),
     V.banner ? h("p", { class: "banner flat", text: V.banner }) : null,
@@ -308,4 +362,5 @@ function render() {
     V.scrollTo = null;
   } else if (keep && keep.gang === sc.getAttribute("aria-label")) sc.scrollLeft = keep.left;
 }
+document.addEventListener("keydown", e => { if (e.key === "Escape" && V.waehle) { V.waehle = null; render(); } });
 render();
