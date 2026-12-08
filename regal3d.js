@@ -160,6 +160,7 @@ function sichtKanten(vorn, rest, s, x0, y0, z0, w, h, d, ohneDeckel) {
 // Rahmen um ein Fach: Die vordere Fläche liegt eine Spur vor dem Gestell, damit Träger und Pfosten sie nicht anschneiden.
 const VOR = 0.006;
 const SCHEIBE = 0.65; // Deckkraft der farbigen Fläche vor dem gewählten Fach
+const SCHWEBE = 0.3; // dieselbe Fläche unter dem Zeiger, blasser
 const fachRahmen = q => [q[0], q[1], q[2], q[3], q[4], q[5] + VOR];
 
 // Welche Seiten zeigen zur Kamera? Ändert sich nur, wenn der Blick über die Mitte dreht.
@@ -296,7 +297,13 @@ function bauen() {
   linie(duenn.pos, { vertexColors: true, linewidth: 1 }, duenn.col);
   linie(dick.res, { color: lin(fg), linewidth: 2 });
   rahmen.farbe = { chk: lin(rgb("--warn")), kand: lin(rgb("--muted")) };
-  B.linieSchwebe = pos => linie(pos, { color: lin(rgb("--muted")), linewidth: 1.5 });
+  // Unter dem Zeiger: dieselbe Fläche wie bei der Auswahl, nur blasser
+  B.scheibeSchwebe = q => {
+    const [x0, yy, z0, w, hh, t] = q, z = z0 + t + VOR, pos = [];
+    for (const p of [[x0, yy], [x0 + w, yy], [x0 + w, yy + hh], [x0, yy], [x0 + w, yy + hh], [x0, yy + hh]]) pos.push(p[0], p[1], z);
+    const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
+    const o = new T.Mesh(g, new T.MeshBasicMaterial({ color: wahl, transparent: true, opacity: SCHWEBE, depthWrite: false })); G.add(o); return o;
+  };
 
   // Zeichen: ein Bild mit allen 12 Zeichen (4 Ebenen × 3 Formen), jedes Fach zeigt seinen Ausschnitt
   const K = 128, bild = document.createElement("canvas"); bild.width = K * 4; bild.height = K * 3;
@@ -345,8 +352,8 @@ function schweben(f) {
   const code = f ? f.code : null;
   if (code === B.schwebeCode) { if (!f) B.tipp.hidden = true; return; }
   B.schwebeCode = code;
-  if (B.schwebe) { B.gruppe.remove(B.schwebe); B.schwebe.geometry.dispose(); B.linien = B.linien.filter(m => m !== B.schwebe.material); B.schwebe.material.dispose(); B.schwebe = null; }
-  if (f) { const pos = []; sichtKanten(pos, pos, B.seiten || blickSeiten(), ...fachRahmen(f.fach), f.traeger); B.schwebe = B.linieSchwebe(pos); }
+  if (B.schwebe) { B.gruppe.remove(B.schwebe); B.schwebe.geometry.dispose(); B.schwebe.material.dispose(); B.schwebe = null; }
+  if (f) B.schwebe = B.scheibeSchwebe(f.fach);
   else B.tipp.hidden = true;
   B.canvas.style.cursor = f ? "pointer" : "";
   B.malen();
