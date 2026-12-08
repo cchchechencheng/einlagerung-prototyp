@@ -128,7 +128,8 @@ function einrichten(L) {
     const d = unten; unten = null;
     if (!d || ev.button !== 0 || Math.hypot(ev.clientX - d.x, ev.clientY - d.y) > 5) return;
     const f = treffer(ev);
-    if (f && daten && daten.onPick) daten.onPick(f.code);
+    if (f) { if (daten && daten.onPick) daten.onPick(f.code); }
+    else if (daten && daten.onLeer) daten.onLeer(); // Klick ins Leere: Auswahl aufheben
   });
   B.bereit = true;
 }

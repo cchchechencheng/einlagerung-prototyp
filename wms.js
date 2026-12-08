@@ -122,6 +122,12 @@ function fachWaehlen(s) {
   merken(V.sel);
   render();
 }
+// Klick neben die Fächer hebt die Auswahl auf. Beim Platzwählen fällt nur das angeklickte Ziel weg, die Aufgabe bleibt offen.
+function auswahlAufheben() {
+  if (V.waehle) { if (!V.waehle.ziel && !V.waehle.fehler) return; V.waehle.ziel = null; V.waehle.fehler = ""; return render(); }
+  if (!V.sel && !V.selSlot) return;
+  V.sel = null; V.selSlot = null; render();
+}
 // Die zuletzt gewählte Palette, die noch nicht eingelagert ist, bleibt gemerkt: klickt man danach ein freies Fach an,
 // bietet das Fach an, sie dorthin zu legen (ohne Umweg über „Platz ändern“).
 function merken(id) { const p = id && S.pallets[id]; if (p) V.merk = p.status !== "eingelagert" ? p.id : null; }
@@ -132,7 +138,7 @@ function deskCell(s) {
 }
 // 3D: je Fach Farbe (wie die Zelle), Höhe der Palette und Zustand
 function regal3dDaten(gang) {
-  return { gang, onPick: code => { const s = S.slots[code]; if (s) fachWaehlen(s); },
+  return { gang, onPick: code => { const s = S.slots[code]; if (s) fachWaehlen(s); }, onLeer: auswahlAufheben,
     faecher: slots().filter(s => s.gang === gang).map(s => {
       const z = zelle(s), p = z.p0;
       const hoehe = p ? (p.hoehe != null ? p.hoehe : p.hoehe_erwartet) : s.belegt ? s.hmax * 0.7 : null;
@@ -369,7 +375,7 @@ function regalZone() {
     h("div", { class: "pane-head" }, h("div", { class: "head-left" }, h("h2", { text: "Regal Gang " + V.gang }), ansichtSwitch()), modeSwitch()),
     legend(),
     waehlLeiste(),
-    h("div", { class: "lager" }, gangList(), h("div", { class: "regal-wrap" }, V.ansicht === "3d" ? regal3d(regal3dDaten(V.gang)) : regal(V.gang))));
+    h("div", { class: "lager" }, gangList(), h("div", { class: "regal-wrap", onclick: e => { if (!e.target.closest("button.cell, .regal3d")) auswahlAufheben(); } }, V.ansicht === "3d" ? regal3d(regal3dDaten(V.gang)) : regal(V.gang))));
 }
 function regalPage() {
   return h("div", { class: "workspace single" },
