@@ -159,6 +159,7 @@ function sichtKanten(vorn, rest, s, x0, y0, z0, w, h, d, ohneDeckel) {
 }
 // Rahmen um ein Fach: Die vordere Fläche liegt eine Spur vor dem Gestell, damit Träger und Pfosten sie nicht anschneiden.
 const VOR = 0.006;
+const SCHEIBE = 0.65; // Deckkraft der farbigen Fläche vor dem gewählten Fach
 const fachRahmen = q => [q[0], q[1], q[2], q[3], q[4], q[5] + VOR];
 
 // Welche Seiten zeigen zur Kamera? Ändert sich nur, wenn der Blick über die Mitte dreht.
@@ -173,7 +174,7 @@ function rahmenSetzen() {
   for (const o of B.rahmenObj || []) { B.gruppe.remove(o); o.geometry.dispose(); B.linien = B.linien.filter(m => m !== o.material); o.material.dispose(); }
   B.rahmenObj = [];
   if (!B.rahmen) return;
-  for (const art of ["kand", "chk", "sel"]) {
+  for (const art of ["kand", "chk"]) {
     const dick = [], duenn = [];
     for (const r of B.rahmen[art]) r.fach ? sichtKanten(dick, duenn, B.seiten, ...fachRahmen(r.q), r.traeger) : sichtKanten(dick, dick, B.seiten, ...r.q);
     // Mögliche Fächer: alles dünn. Gewählt und Prüfen: Öffnung kräftig, Tiefe dünn.
@@ -243,7 +244,8 @@ function bauen() {
 
   // Paletten mit Ware: Höhe wie gemessen, Farbe wie in der Vorderansicht
   const dick = { res: [] }, panel = rgb("--panel");
-  const rahmen = B.rahmen = { sel: [], chk: [], kand: [] }, schleier = { pos: [], col: [] };
+  const rahmen = B.rahmen = { chk: [], kand: [] }, scheibe = { pos: [], col: [] };
+  const wahl = lin(rgb("--wahl"));
   B.rahmenObj = []; B.seiten = null; // die alten Linien hingen an der alten Gruppe und sind mit ihr entsorgt
   B.faecher = [];
   for (const f of d.faecher) {
@@ -264,8 +266,11 @@ function bauen() {
     }
     if (f.kand) { const fach = B.faecher[B.faecher.length - 1].fach; quader(moeglich, ...fach, rgb("--muted")); rahmen.kand.push({ q: fach, fach: true, traeger }); }
     if (f.chk) rahmen.chk.push(last ? { q: last } : { q: B.faecher[B.faecher.length - 1].fach, fach: true, traeger });
-    // Gewählt: das ganze Fach als leicht getönter Körper, die Öffnung zum Gang kräftig umrandet
-    if (f.sel) { const fach = B.faecher[B.faecher.length - 1].fach; rahmen.sel.push({ q: fach, fach: true, traeger }); quader(schleier, ...fach, fg); }
+    // Gewählt: die ganze Öffnung zum Gang als halb durchsichtige farbige Fläche, kein Rahmen
+    if (f.sel) {
+      const [x0, yy, z0, w, hh, t] = B.faecher[B.faecher.length - 1].fach, z = z0 + t + VOR;
+      for (const p of [[x0, yy], [x0 + w, yy], [x0 + w, yy + hh], [x0, yy], [x0 + w, yy + hh], [x0, yy + hh]]) { scheibe.pos.push(p[0], p[1], z); scheibe.col.push(wahl.r, wahl.g, wahl.b); }
+    }
   }
 
   const netz = (S, material) => {
@@ -278,7 +283,7 @@ function bauen() {
   netz(voll, new T.MeshBasicMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
   netz(glas, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.38, depthWrite: false }));
   netz(moeglich, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.16, depthWrite: false }));
-  netz(schleier, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.1, depthWrite: false }));
+  netz(scheibe, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: SCHEIBE, depthWrite: false }));
 
   const linie = (pos, opt, col) => {
     if (!pos.length) return null;
@@ -290,7 +295,7 @@ function bauen() {
   B.linie = linie;
   linie(duenn.pos, { vertexColors: true, linewidth: 1 }, duenn.col);
   linie(dick.res, { color: lin(fg), linewidth: 2 });
-  rahmen.farbe = { chk: lin(rgb("--warn")), sel: lin(rgb("--wahl")), kand: lin(rgb("--muted")) };
+  rahmen.farbe = { chk: lin(rgb("--warn")), kand: lin(rgb("--muted")) };
   B.linieSchwebe = pos => linie(pos, { color: lin(rgb("--muted")), linewidth: 1.5 });
 
   // Zeichen: ein Bild mit allen 12 Zeichen (4 Ebenen × 3 Formen), jedes Fach zeigt seinen Ausschnitt
