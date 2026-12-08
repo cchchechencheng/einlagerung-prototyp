@@ -84,7 +84,12 @@ function einrichten(L) {
 
   B.malen = () => {
     if (B.raf) return;
-    B.raf = requestAnimationFrame(() => { B.raf = 0; if (!B.host.isConnected) return; renderer.render(szene, kamera); schilderSetzen(); });
+    B.raf = requestAnimationFrame(() => {
+      B.raf = 0; if (!B.host.isConnected) return;
+      const s = blickSeiten();
+      if (!B.seiten || s.join() !== B.seiten.join()) { B.seiten = s; rahmenSetzen(); }
+      renderer.render(szene, kamera); schilderSetzen();
+    });
   };
   // "bewegt" erst, wenn sich der Blick wirklich ändert (ein Klick auf ein Fach zählt nicht)
   let aktiv = false;
@@ -134,6 +139,46 @@ function kanten(arr, x0, y0, z0, w, h, d) {
   arr.push(x0, y0, z0, x1, y0, z0, x1, y0, z0, x1, y0, z1, x1, y0, z1, x0, y0, z1, x0, y0, z1, x0, y0, z0,
     x0, y1, z0, x1, y1, z0, x1, y1, z0, x1, y1, z1, x1, y1, z1, x0, y1, z1, x0, y1, z1, x0, y1, z0,
     x0, y0, z0, x0, y1, z0, x1, y0, z0, x1, y1, z0, x1, y0, z1, x1, y1, z1, x0, y0, z1, x0, y1, z1);
+}
+
+// Nur die sichtbaren Kanten eines Quaders: Der Quader gilt als geschlossen, die drei Kanten an der
+// abgewandten Ecke entfallen. s = [x, y, z]: je Achse die Seite (0 = kleine, 1 = große), die zur Kamera zeigt.
+// vorn: die vier Kanten der Fläche zum Gang hin. rest: die Kanten, die in die Tiefe laufen.
+// ohneDeckel: Liegt ein Träger über dem Fach, verdeckt er die oberen und hinteren Kanten bis auf Stummel; dann
+// entfallen sie, und in die Tiefe läuft nur die untere Kante auf der Seite zur Kamera.
+function sichtKanten(vorn, rest, s, x0, y0, z0, w, h, d, ohneDeckel) {
+  const X = [x0, x0 + w], Y = [y0, y0 + h], Z = [z0, z0 + d];
+  for (const a of [0, 1]) for (const b of [0, 1]) {
+    if (b === s[2]) vorn.push(X[0], Y[a], Z[b], X[1], Y[a], Z[b], X[a], Y[0], Z[b], X[a], Y[1], Z[b]);
+    else {
+      if (a === s[1] && !ohneDeckel) rest.push(X[0], Y[a], Z[b], X[1], Y[a], Z[b]);
+      if (a === s[0] && !ohneDeckel) rest.push(X[a], Y[0], Z[b], X[a], Y[1], Z[b]);
+    }
+    if (b === s[1] ? !ohneDeckel : a === s[0]) rest.push(X[a], Y[b], Z[0], X[a], Y[b], Z[1]);
+  }
+}
+// Rahmen um ein Fach: Die vordere Fläche liegt eine Spur vor dem Gestell, damit Träger und Pfosten sie nicht anschneiden.
+const VOR = 0.006;
+const fachRahmen = q => [q[0], q[1], q[2], q[3], q[4], q[5] + VOR];
+
+// Welche Seiten zeigen zur Kamera? Ändert sich nur, wenn der Blick über die Mitte dreht.
+function blickSeiten() {
+  const v = B.kamera.getWorldDirection(B.tmp);
+  return [v.x < 0 ? 1 : 0, v.y < 0 ? 1 : 0, v.z < 0 ? 1 : 0];
+}
+
+// Rahmen für "gewählt", "prüfen" und mögliche Fächer: liegen im Raum (was davor steht, verdeckt sie) und werden mit dem Blick neu gesetzt.
+// Am Fach ist die vordere Öffnung kräftig, die Kanten in die Tiefe sind dünn. Um eine Palette ist alles kräftig.
+function rahmenSetzen() {
+  for (const o of B.rahmenObj || []) { B.gruppe.remove(o); o.geometry.dispose(); B.linien = B.linien.filter(m => m !== o.material); o.material.dispose(); }
+  B.rahmenObj = [];
+  if (!B.rahmen) return;
+  for (const art of ["kand", "chk", "sel"]) {
+    const dick = [], duenn = [];
+    for (const r of B.rahmen[art]) r.fach ? sichtKanten(dick, duenn, B.seiten, ...fachRahmen(r.q), r.traeger) : sichtKanten(dick, dick, B.seiten, ...r.q);
+    // Mögliche Fächer: alles dünn. Gewählt und Prüfen: Öffnung kräftig, Tiefe dünn.
+    for (const [pos, breite] of art === "kand" ? [[duenn, 1], [dick, 1]] : [[duenn, 1.5], [dick, 3]]) { const o = B.linie(pos, { color: B.rahmen.farbe[art], linewidth: breite }); if (o) B.rahmenObj.push(o); }
+  }
 }
 
 function bauen() {
@@ -197,11 +242,14 @@ function bauen() {
   }
 
   // Paletten mit Ware: Höhe wie gemessen, Farbe wie in der Vorderansicht
-  const dick = { sel: [], chk: [], res: [], kand: [] }, panel = rgb("--panel");
+  const dick = { res: [] }, panel = rgb("--panel");
+  const rahmen = B.rahmen = { sel: [], chk: [], kand: [] }, schleier = { pos: [], col: [] };
+  B.rahmenObj = []; B.seiten = null; // die alten Linien hingen an der alten Gruppe und sind mit ihr entsorgt
   B.faecher = [];
   for (const f of d.faecher) {
     const cx = mitteX(f), y0 = basis[f.ebene];
-    B.faecher.push({ code: f.code, label: f.label, box: new T.Box3(new T.Vector3(cx - teilung / 2, y0, -vorn), new T.Vector3(cx + teilung / 2, y0 + f.hmax, vorn)), fach: [cx - teilung / 2, y0, -vorn, teilung, f.hmax, TIEFE] });
+    const traeger = f.ebene !== ebenen[ebenen.length - 1]; // über allen Ebenen außer der obersten liegt ein Träger
+    B.faecher.push({ code: f.code, label: f.label, traeger, box: new T.Box3(new T.Vector3(cx - teilung / 2, y0, -vorn), new T.Vector3(cx + teilung / 2, y0 + f.hmax, vorn)), fach: [cx - teilung / 2, y0, -vorn, teilung, f.hmax, TIEFE] });
     const klasse = (f.cls || "").split(" ").find(c => FLAECHE[c]);
     const h = f.hoehe != null ? Math.max(0.2, Math.min(f.hoehe, f.hmax - 0.03)) : null;
     const last = h != null ? [cx - LAST_B / 2, y0, -LAST_T / 2, LAST_B, h, LAST_T] : null;
@@ -214,9 +262,10 @@ function bauen() {
       quader(voll, ...last, farbe);
       rand(...last, mix(farbe, fg, f.aus ? 0.18 : 0.42));
     }
-    if (f.kand) { const fach = B.faecher[B.faecher.length - 1].fach; quader(moeglich, ...fach, rgb("--muted")); kanten(dick.kand, ...fach); }
-    if (f.chk) kanten(dick.chk, ...(last || B.faecher[B.faecher.length - 1].fach));
-    if (f.sel) kanten(dick.sel, ...B.faecher[B.faecher.length - 1].fach);
+    if (f.kand) { const fach = B.faecher[B.faecher.length - 1].fach; quader(moeglich, ...fach, rgb("--muted")); rahmen.kand.push({ q: fach, fach: true, traeger }); }
+    if (f.chk) rahmen.chk.push(last ? { q: last } : { q: B.faecher[B.faecher.length - 1].fach, fach: true, traeger });
+    // Gewählt: das ganze Fach als leicht getönter Körper, die Öffnung zum Gang kräftig umrandet
+    if (f.sel) { const fach = B.faecher[B.faecher.length - 1].fach; rahmen.sel.push({ q: fach, fach: true, traeger }); quader(schleier, ...fach, fg); }
   }
 
   const netz = (S, material) => {
@@ -229,6 +278,7 @@ function bauen() {
   netz(voll, new T.MeshBasicMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
   netz(glas, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.38, depthWrite: false }));
   netz(moeglich, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.16, depthWrite: false }));
+  netz(schleier, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.1, depthWrite: false }));
 
   const linie = (pos, opt, col) => {
     if (!pos.length) return null;
@@ -237,12 +287,11 @@ function bauen() {
     B.linien.push(m);
     const o = new LineSegments2(g, m); if (opt.depthTest === false) o.renderOrder = 5; G.add(o); return o;
   };
+  B.linie = linie;
   linie(duenn.pos, { vertexColors: true, linewidth: 1 }, duenn.col);
-  linie(dick.kand, { color: lin(rgb("--muted")), linewidth: 1 });
   linie(dick.res, { color: lin(fg), linewidth: 2 });
-  linie(dick.chk, { color: lin(rgb("--warn")), linewidth: 3, depthTest: false });
-  linie(dick.sel, { color: lin(fg), linewidth: 3, depthTest: false });
-  B.linieSchwebe = pos => linie(pos, { color: lin(rgb("--muted")), linewidth: 1.5, depthTest: false });
+  rahmen.farbe = { chk: lin(rgb("--warn")), sel: lin(fg), kand: lin(rgb("--muted")) };
+  B.linieSchwebe = pos => linie(pos, { color: lin(rgb("--muted")), linewidth: 1.5 });
 
   // Zeichen: ein Bild mit allen 12 Zeichen (4 Ebenen × 3 Formen), jedes Fach zeigt seinen Ausschnitt
   const K = 128, bild = document.createElement("canvas"); bild.width = K * 4; bild.height = K * 3;
@@ -279,9 +328,10 @@ function bauen() {
   // Beschriftung als HTML über dem Bild (scharf, folgt Hell und Dunkel)
   B.schilder = [];
   const schild = (knoten, x, yy, z, anker, feld) => { B.schilder.push({ el: knoten, p: new T.Vector3(x, yy, z), anker, feld }); return knoten; };
+  const gew = d.faecher.find(f => f.sel);
   B.marken.replaceChildren(
-    ...felder.map(f => schild(el("span", "r3-feld", "Feld " + String(f).padStart(2, "0")), fx(f) + FELD_B / 2, 0, vorn + 1.05, "translate(-50%, 2px)", true)),
-    ...ebenen.map(e => { const s = el("span", "r3-ebene"); const i = el("i"); i.style.background = "var(--l" + e + ")"; s.append(i, "Ebene " + e); return schild(s, -0.75, basis[e] + hmax[e] / 2, 0, "translate(-100%, -50%)"); }));
+    ...felder.map(f => schild(el("span", "r3-feld" + (gew && gew.feld === f ? " on" : ""), "Feld " + String(f).padStart(2, "0")), fx(f) + FELD_B / 2, 0, vorn + 1.05, "translate(-50%, 2px)", true)),
+    ...ebenen.map(e => { const s = el("span", "r3-ebene" + (gew && gew.ebene === e ? " on" : "")); const i = el("i"); i.style.background = "var(--l" + e + ")"; s.append(i, "Ebene " + e); return schild(s, -0.75, basis[e] + hmax[e] / 2, 0, "translate(-100%, -50%)"); }));
 
   B.canvas.setAttribute("aria-label", "Regal Gang " + d.gang + " in 3D, " + d.faecher.filter(f => f.belegt).length + " von " + d.faecher.length + " Plätzen belegt. Einzelne Plätze stehen in der Vorderansicht.");
 }
@@ -291,7 +341,7 @@ function schweben(f) {
   if (code === B.schwebeCode) { if (!f) B.tipp.hidden = true; return; }
   B.schwebeCode = code;
   if (B.schwebe) { B.gruppe.remove(B.schwebe); B.schwebe.geometry.dispose(); B.linien = B.linien.filter(m => m !== B.schwebe.material); B.schwebe.material.dispose(); B.schwebe = null; }
-  if (f) { const pos = []; kanten(pos, ...f.fach); B.schwebe = B.linieSchwebe(pos); }
+  if (f) { const pos = []; sichtKanten(pos, pos, B.seiten || blickSeiten(), ...fachRahmen(f.fach), f.traeger); B.schwebe = B.linieSchwebe(pos); }
   else B.tipp.hidden = true;
   B.canvas.style.cursor = f ? "pointer" : "";
   B.malen();

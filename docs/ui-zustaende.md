@@ -15,7 +15,7 @@ Haupt-Knopf (schwarz): Hover etwas heller (`--ink-hover`). Gesperrt: graue Fläc
 
 **Ausnahme Regalzellen:** Dort trägt die Fläche schon Daten (belegt, Umschlag, MHD). Darum ist „gewählt“ dort ein 3 px Rahmen in Textfarbe, keine Fläche. Hover ist ein 1 px Rahmen.
 
-**Regal in 3D:** dieselben Zustände, als Linien um den Quader. Hover: dünne Linie um das Fach in Grau. Gewählt: 3 px Linie um das Fach in Textfarbe. Prüfen: 3 px Linie in Warnfarbe. Reserviert: durchscheinender Quader mit 2 px Linie. Die Fläche des Quaders trägt dieselbe Farbe wie die Zelle in der Vorderansicht.
+**Regal in 3D:** dieselben Zustände, als Linien um das Fach. Die Linien liegen im Raum: Was davor steht, verdeckt sie, und es sind nur die Kanten gezeichnet, die man von der Kamera aus sieht (kein Drahtgitter, durch das die Rückseite scheint). Hover: dünne Linie in Grau. Gewählt: die Öffnung zum Gang mit 3 px in Textfarbe, die Kanten in die Tiefe dünn, das Fach selbst leicht getönt; dazu stehen „Feld“ und „Ebene“ des Fachs am Rand halbfett. Prüfen: 3 px Linie in Warnfarbe um die Palette. Reserviert: durchscheinender Quader mit 2 px Linie. Die Fläche des Quaders trägt dieselbe Farbe wie die Zelle in der Vorderansicht.
 
 **Platz von Hand wählen (Regal, beide Ansichten):** Mögliche Fächer bleiben klar und bekommen eine dünne Linie; alle anderen Fächer und Paletten treten zurück (blasser). Das gewählte Ziel trägt die 3 px Linie von „gewählt“. Keine neue Farbe.
 
