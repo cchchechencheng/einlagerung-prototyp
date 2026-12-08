@@ -13,13 +13,13 @@ Eine Regel für alles Anklickbare: Navigation, Gänge, Tabellenzeilen, Umschalte
 
 Haupt-Knopf (schwarz): Hover etwas heller (`--ink-hover`). Gesperrt: graue Fläche, blasser Text.
 
-**Ausnahme Regalzellen:** Dort trägt die Fläche schon Daten (belegt, Umschlag, MHD). Darum ist „gewählt“ dort ein 3 px Rahmen in Textfarbe, keine Fläche. Hover ist ein 1 px Rahmen.
+**Ausnahme Regalzellen:** Dort trägt die Fläche schon Daten (belegt, Umschlag, MHD). Darum ist „gewählt“ dort ein 3 px Rahmen in dunklem Blau (`--wahl`, aus der Familie der Belegt-Fläche), keine Fläche. Schwarz bleibt „reserviert“ vorbehalten, so sind die beiden zu unterscheiden. Hover ist ein 1 px Rahmen.
 
-**Regal in 3D:** dieselben Zustände, als Linien um das Fach. Die Linien liegen im Raum: Was davor steht, verdeckt sie, und es sind nur die Kanten gezeichnet, die man von der Kamera aus sieht (kein Drahtgitter, durch das die Rückseite scheint). Hover: dünne Linie in Grau. Gewählt: die Öffnung zum Gang mit 3 px in Textfarbe, die Kanten in die Tiefe dünn, das Fach selbst leicht getönt; dazu stehen „Feld“ und „Ebene“ des Fachs am Rand halbfett. Prüfen: 3 px Linie in Warnfarbe um die Palette. Reserviert: durchscheinender Quader mit 2 px Linie. Die Fläche des Quaders trägt dieselbe Farbe wie die Zelle in der Vorderansicht.
+**Regal in 3D:** dieselben Zustände, als Linien um das Fach. Die Linien liegen im Raum: Was davor steht, verdeckt sie, und es sind nur die Kanten gezeichnet, die man von der Kamera aus sieht (kein Drahtgitter, durch das die Rückseite scheint). Hover: dünne Linie in Grau. Gewählt: die Öffnung zum Gang mit 3 px in dunklem Blau (`--wahl`), die Kanten in die Tiefe dünn, das Fach selbst leicht getönt; dazu stehen „Feld“ und „Ebene“ des Fachs am Rand halbfett. Prüfen: 3 px Linie in Warnfarbe um die Palette. Reserviert: durchscheinender Quader mit 2 px Linie. Die Fläche des Quaders trägt dieselbe Farbe wie die Zelle in der Vorderansicht.
 
 **Platz von Hand wählen (Regal, beide Ansichten):** Mögliche Fächer bleiben klar und bekommen eine dünne Linie; alle anderen Fächer und Paletten treten zurück (blasser). Das gewählte Ziel trägt die 3 px Linie von „gewählt“. Keine neue Farbe.
 
-Farben sind nur Graustufen; Farbe bleibt den Daten vorbehalten (Ebenenfarben, Umschlag, Haltbarkeit, Warnung).
+Farben sind nur Graustufen; Farbe bleibt den Daten vorbehalten (Ebenenfarben, Umschlag, Haltbarkeit, Warnung). Einzige Ausnahme: das gewählte Fach im Regal (`--wahl`).
 
 ## Maße und Abstände
 

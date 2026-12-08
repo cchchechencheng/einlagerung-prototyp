@@ -200,8 +200,9 @@ tr.trow td { transition: background-color .12s; }
 tr.trow:focus-visible td { outline: none; }
 /* Regalzellen: die Fläche trägt Daten (belegt, Umschlag, MHD) – darum hier Auswahl als Rahmen, nicht als Fläche */
 .regal-grid .cell:hover { box-shadow: inset 0 0 0 1px var(--muted); }
-.regal-grid .cell.sel, .regal-grid .cell.sel:hover { outline: none; box-shadow: inset 0 0 0 3px var(--fg); }
-.regal-grid .cell.res.sel, .regal-grid .cell.chk.sel { box-shadow: inset 0 0 0 3px var(--fg), inset 0 0 0 5px var(--panel); }
+.regal-grid .cell.sel, .regal-grid .cell.sel:hover { outline: none; box-shadow: inset 0 0 0 3px var(--wahl), inset 0 0 0 4px var(--panel); }
+.regal-grid .cell.res.sel { box-shadow: inset 0 0 0 3px var(--wahl), inset 0 0 0 4px var(--panel), inset 0 0 0 7px var(--fg); }
+.regal-grid .cell.chk.sel { box-shadow: inset 0 0 0 3px var(--wahl), inset 0 0 0 4px var(--panel), inset 0 0 0 7px var(--warn); }
 .regal-grid .cell:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 @media (prefers-reduced-motion: reduce) { .nav-item, .gang, .seg button, tr.trow td { transition: none; } }
 

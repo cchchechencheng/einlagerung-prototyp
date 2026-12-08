@@ -290,7 +290,7 @@ function bauen() {
   B.linie = linie;
   linie(duenn.pos, { vertexColors: true, linewidth: 1 }, duenn.col);
   linie(dick.res, { color: lin(fg), linewidth: 2 });
-  rahmen.farbe = { chk: lin(rgb("--warn")), sel: lin(fg), kand: lin(rgb("--muted")) };
+  rahmen.farbe = { chk: lin(rgb("--warn")), sel: lin(rgb("--wahl")), kand: lin(rgb("--muted")) };
   B.linieSchwebe = pos => linie(pos, { color: lin(rgb("--muted")), linewidth: 1.5 });
 
   // Zeichen: ein Bild mit allen 12 Zeichen (4 Ebenen × 3 Formen), jedes Fach zeigt seinen Ausschnitt
