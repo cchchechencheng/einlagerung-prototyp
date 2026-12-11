@@ -29,16 +29,28 @@ def draw_bars(draw, x, y, s, module, height, color=(0,0,0)):
 def bars_width(s, module): return sum(int(d) for d in code128b(s)) * module
 F = "/usr/share/fonts/truetype/dejavu/"
 font = lambda size, bold=True: ImageFont.truetype(F + ("DejaVuSans-Bold.ttf" if bold else "DejaVuSans.ttf"), size)
+serif = lambda size: ImageFont.truetype(F + "DejaVuSerif-Bold.ttf", size)
 LV = {4:(86,180,233), 3:(224,138,0), 2:(75,42,123), 1:(0,158,115)}
 DPI = 300
-def mark(d, x, y, size, pos, ebene):
+# Zeichen in drei Fassungen (wie mark.js):
+#   "alt"   Form = Fach (Dreieck 1, Kreis 2, Quadrat 3), Ebene als Zahl im Zeichen
+#   "zahl"  Form = Ebene (4 Kreis, 3 Dreieck, 2 Quadrat, 1 Raute), Fach als Zahl im Zeichen
+#   "rom"   wie "zahl", Fach als römische Zahl (mit Füßchen, sonst sehen I, II, III aus wie Striche)
+FORM_FACH = {1: "dreieck", 2: "kreis", 3: "quadrat"}
+FORM_EBENE = {4: "kreis", 3: "dreieck", 2: "quadrat", 1: "raute"}
+ROM = {1: "I", 2: "II", 3: "III"}
+def mark(d, x, y, size, pos, ebene, fassung="alt"):
     col = LV[ebene]
-    if pos == 1: d.polygon([(x + size/2, y), (x + size, y + size), (x, y + size)], fill=col)
-    elif pos == 2: d.ellipse([x, y, x + size, y + size], fill=col)
+    form = FORM_FACH[pos] if fassung == "alt" else FORM_EBENE[ebene]
+    if form == "dreieck": d.polygon([(x + size/2, y), (x + size, y + size), (x, y + size)], fill=col)
+    elif form == "kreis": d.ellipse([x, y, x + size, y + size], fill=col)
+    elif form == "raute": d.polygon([(x + size/2, y), (x + size, y + size/2), (x + size/2, y + size), (x, y + size/2)], fill=col)
     else: d.rectangle([x + 6, y + 6, x + size - 6, y + size - 6], fill=col)
     txt = (255,255,255) if ebene == 2 else (0,0,0)
-    cy = y + size * (0.64 if pos == 1 else 0.5)
-    d.text((x + size/2, cy), str(ebene), font=font(int(size*0.42)), fill=txt, anchor="mm")
+    cy = y + size * (0.64 if form == "dreieck" else 0.5)
+    text = str(ebene) if fassung == "alt" else ROM[pos] if fassung == "rom" else str(pos)
+    gr = 0.30 if len(text) >= 3 else 0.36 if len(text) == 2 else 0.42
+    d.text((x + size/2, cy), text, font=(serif if fassung == "rom" else font)(int(size*gr)), fill=txt, anchor="mm")
 def page_pallets(pals):
     W, H = 2480, 3508; im = Image.new("RGB", (W, H), "white"); d = ImageDraw.Draw(im)
     d.text((150, 120), "Palettenetiketten (Testdaten)", font=font(46, False), fill=(90,90,90))
@@ -51,18 +63,24 @@ def page_pallets(pals):
         draw_bars(d, (W - bw) // 2, y0 + 330, p["barcode"], mod, cellh - 520)
         d.text((W // 2, y0 + cellh - 150), p["barcode"], font=font(44, False), fill="black", anchor="mm")
     return im
-def page_tafel(slots, feld, zeichen=True):
+LEGENDE = {
+    None: "Version A: nur Platzcode",
+    "alt": "Farbe = Ebene (Zahl im Zeichen)   Form = Fach: Dreieck 1, Kreis 2, Quadrat 3",
+    "zahl": "Farbe und Form = Ebene: 4 Kreis, 3 Dreieck, 2 Quadrat, 1 Raute   Zahl im Zeichen = Fach",
+    "rom": "Farbe und Form = Ebene: 4 Kreis, 3 Dreieck, 2 Quadrat, 1 Raute   Zahl im Zeichen = Fach (I, II, III)",
+}
+def page_tafel(slots, feld, zeichen="alt"):
     W, H = 3508, 2480; im = Image.new("RGB", (W, H), "white"); d = ImageDraw.Draw(im)
     d.text((120, 90), f"Gang A  Feld {feld:02d}", font=font(80), fill="black")
-    d.text((120, 200), "Farbe = Ebene (Zahl im Zeichen)   Form = Fach: Dreieck 1, Kreis 2, Quadrat 3" if zeichen else "Version A: nur Platzcode", font=font(42, False), fill=(90,90,90))
-    ss = [s for s in slots if s["feld"] == feld]
+    d.text((120, 200), LEGENDE[zeichen], font=font(42, False), fill=(90,90,90))
+    ss = [s for s in slots if s["feld"] == feld and s.get("gang", "A") == "A"]
     top, left, gw, gh = 300, 120, (W - 240) // 3, (H - 380) // 4
     for s in ss:
         r = 4 - s["ebene"]; c = s["pos"] - 1
         x0, y0 = left + c * gw, top + r * gh
         d.rectangle([x0 + 10, y0 + 10, x0 + gw - 10, y0 + gh - 10], outline=(228,228,228), width=2)
         d.text((x0 + 40, y0 + 60), s["code"], font=font(72), fill="black")
-        if zeichen: mark(d, x0 + gw - 220, y0 + 22, 180, s["pos"], s["ebene"])
+        if zeichen: mark(d, x0 + gw - 220, y0 + 22, 180, s["pos"], s["ebene"], zeichen)
         mod = 6; bw = bars_width(s["barcode"], mod)
         bx = x0 + (gw - bw) // 2
         draw_bars(d, bx, y0 + 215, s["barcode"], mod, gh - 270)
@@ -72,11 +90,19 @@ start = json.load(open(sys.argv[1]))
 out = sys.argv[2] if len(sys.argv) > 2 else "."
 pals = [p for p in start["paletten"] if p["status"] == "erwartet"]
 p_pal = page_pallets(pals)
-p_a = [page_tafel(start["plaetze"], f, zeichen=False) for f in (4, 5, 6)]
-p_b = [page_tafel(start["plaetze"], f, zeichen=True) for f in (4, 5, 6)]
+FELDER = (4, 5, 6)
+p_a = [page_tafel(start["plaetze"], f, zeichen=None) for f in FELDER]
+p_b = [page_tafel(start["plaetze"], f, zeichen="alt") for f in FELDER]
+p_c = [page_tafel(start["plaetze"], f, zeichen="zahl") for f in FELDER]
+p_d = [page_tafel(start["plaetze"], f, zeichen="rom") for f in FELDER]
 p_pal.save(out + "/Palettenetiketten.pdf", resolution=DPI)
 p_a[0].save(out + "/Platzcodes-A-nur-Text.pdf", save_all=True, append_images=p_a[1:], resolution=DPI)
 p_b[0].save(out + "/Platzcodes-B-Farbe-Form.pdf", save_all=True, append_images=p_b[1:], resolution=DPI)
-for i, pg in enumerate(p_a): pg.convert("L").save(f"{out}/a{i}.png"); pg.resize((pg.width//3, pg.height//3)).save(f"{out}/ca{i}.png")
-for i, pg in enumerate(p_b): pg.convert("L").save(f"{out}/b{i}.png"); pg.resize((pg.width//3, pg.height//3)).save(f"{out}/cb{i}.png")
+p_c[0].save(out + "/Platzcodes-C-Form-Ebene-Zahl.pdf", save_all=True, append_images=p_c[1:], resolution=DPI)
+p_d[0].save(out + "/Platzcodes-D-Form-Ebene-roemisch.pdf", save_all=True, append_images=p_d[1:], resolution=DPI)
+# Beide neuen Fassungen in einer Datei zum Drucken: Seite 1–3 Zahl, Seite 4–6 römisch
+p_c[0].save(out + "/Platzcodes-C-und-D.pdf", save_all=True, append_images=p_c[1:] + p_d, resolution=DPI)
+# Vorschaubilder: grau (Probe ohne Farbe) und klein in Farbe
+for name, seiten in (("a", p_a), ("b", p_b), ("c", p_c), ("d", p_d)):
+    for i, pg in enumerate(seiten): pg.convert("L").save(f"{out}/{name}{i}.png"); pg.resize((pg.width//3, pg.height//3)).save(f"{out}/c{name}{i}.png")
 print("ok")

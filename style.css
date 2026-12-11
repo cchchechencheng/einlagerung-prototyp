@@ -355,6 +355,8 @@ summary:focus-visible {
   display: block;
 }
 .rack-lab.on { color: var(--fg); }
+/* Neue Zeichen: links steht die Form der Ebene statt des Farbstreifens */
+.rack-lab .rack-eform { width: 12px; height: 12px; flex: none; display: block; }
 
 .rack-feld {
   flex: 1;
@@ -389,6 +391,9 @@ summary:focus-visible {
 .rack-form-feld span { flex: 1; display: grid; place-items: center; }
 .rack-form { width: 13px; height: 13px; display: block; fill: var(--cand); }
 .rack-form.on { fill: var(--fg); }
+/* Neue Zeichen: unter den Fächern steht die Zahl des Fachs */
+.rack-zahl { font-size: 11px; line-height: 13px; font-weight: 700; color: var(--cand); }
+.rack-zahl.on { color: var(--fg); }
 
 .rack-foot { display: flex; gap: 6px; }
 .rack-foot span {

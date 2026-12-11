@@ -4,6 +4,7 @@ import { ARTIKEL, LIEFERUNGEN } from "./daten.js";
 import { theme, toggleTheme } from "./theme.js";
 import { regal3d } from "./regal3d.js";
 import { vorschlag } from "./planner.js";
+import { NEU, FORM_EBENE, FORM_NAME, FORM_PFAD, SCHRIFT, fachText } from "./mark.js";
 
 const app = document.getElementById("app");
 // Zuletzt gewählte Regalansicht (Vorderansicht oder 3D) bleibt auf diesem Gerät gemerkt.
@@ -39,7 +40,14 @@ function h(tag, attrs, ...kids) {
   }
   return el;
 }
-const lvl = e => h("span", { class: "lvl" }, h("i", { style: "background:" + (COL[e] || "var(--line)") }), String(e));
+// Neue Zeichen (siehe mark.js): die Ebene hat neben der Farbe auch eine Form.
+function ebenenForm(e) {
+  const NS = "http://www.w3.org/2000/svg";
+  const el = document.createElementNS(NS, "svg"); el.setAttribute("viewBox", "0 0 100 100"); el.setAttribute("class", "eform"); el.setAttribute("aria-hidden", "true");
+  const pf = document.createElementNS(NS, "path"); pf.setAttribute("d", FORM_PFAD[FORM_EBENE[e]] || FORM_PFAD.quadrat); pf.setAttribute("fill", COL[e] || "var(--line)");
+  el.appendChild(pf); return el;
+}
+const lvl = e => h("span", { class: "lvl" }, NEU ? ebenenForm(e) : h("i", { style: "background:" + (COL[e] || "var(--line)") }), String(e));
 
 function pills(p) {
   const out = [h("span", { class: "pill " + (p.status || ""), text: p.status === "problem" ? "Problem" : (p.status || "–") })];
@@ -164,11 +172,11 @@ function regal(gang) {
   const posn = [...new Set(ss.map(s => s.pos))].sort((a, b) => a - b);
   const by = Object.fromEntries(ss.map(s => [s.feld + "-" + s.ebene + "-" + s.pos, s]));
   return h("div", { class: "regal-scroll", id: "regal-scroll", tabindex: "0", "aria-label": "Regal Gang " + gang + ", seitlich scrollen" },
-    h("div", { class: "regal-grid", style: "grid-template-columns: 76px repeat(" + felder.length + ", max-content)" },
+    h("div", { class: "regal-grid", style: "grid-template-columns: " + (NEU ? 88 : 76) + "px repeat(" + felder.length + ", max-content)" },
       h("div", { class: "rg-corner" }),
       felder.map(f => h("div", { class: "rg-feld", text: "Feld " + String(f).padStart(2, "0") })),
       ebenen.map(e => [
-        h("div", { class: "rg-lab" }, h("i", { style: "background:" + COL[e] }), h("span", { text: "Ebene" }), h("b", { text: String(e) })),
+        h("div", { class: "rg-lab" }, NEU ? ebenenForm(e) : h("i", { style: "background:" + COL[e] }), h("span", { text: "Ebene" }), h("b", { text: String(e) })),
         felder.map(f => h("div", { class: "rg-fach" }, posn.map(pn => { const s = by[f + "-" + e + "-" + pn]; return s ? deskCell(s) : h("div", { class: "cell" }); })))
       ])));
 }
@@ -206,7 +214,9 @@ function detail() {
       h("h2", { text: s.code }),
       h("dl", { class: "detail" },
         h("dt", { text: "Fachhöhe" }), h("dd", { text: fmtM(s.hmax) }),
-        h("dt", { text: "Zeichen" }), h("dd", null, lvl(s.ebene), " ", SHAPE[s.pos] || ""),
+        h("dt", { text: "Zeichen" }), h("dd", null, NEU
+          ? h("span", { class: "zeichen-text" }, ebenenForm(s.ebene), " ", FORM_NAME[FORM_EBENE[s.ebene]] + " mit ", h("span", { style: "font-family:" + SCHRIFT, text: fachText(s.pos) }))
+          : [lvl(s.ebene), " ", SHAPE[s.pos] || ""]),
         h("dt", { text: "Zustand" }), h("dd", { text: s.belegt === "unbekannt" ? "Belegt, Palette unbekannt" : s.belegt ? "Belegt: " + s.belegt : s.reserviert ? "Reserviert für " + s.reserviert : "Frei" })),
       s.belegt === "unbekannt" ? h("div", { class: "actions" },
         h("button", { class: "btn primary", onclick: () => { s.belegt = null; s.pruefen = false; log("geprueft", null, s.code, "ist leer"); store.commit(); render(); } }, "Geprüft: leer"),

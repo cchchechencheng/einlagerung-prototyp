@@ -1,7 +1,7 @@
 import { open, getConfig, setConfig } from "./store.js";
 import { Scanner, verkleinern } from "./camera.js";
 import { ARTIKEL } from "./daten.js";
-import { analyzeMark, SHAPE_NAMES } from "./mark.js";
+import { analyzeMark, NEU, FORM_EBENE, FORM_FACH, FORM_NAME, FORM_PFAD, FORM_MITTE, SCHRIFT, formVon, fachText, imZeichen, zeichenName, schriftGroesse } from "./mark.js";
 import { vorschlag } from "./planner.js";
 import { theme, toggleTheme } from "./theme.js";
 import { downloadCsv } from "./export.js";
@@ -60,22 +60,22 @@ function svg(tag, attrs, ...kids) {
   return el;
 }
 
-// Zeichen: Form = Fach, Farbe = Ebene, Ziffer = Ebene
+// Zeichen auf dem Platzcode. Alt: Form = Fach, Ebene als Zahl. Neu: Form = Ebene, Fach als Zahl (siehe mark.js).
+// Die Farbe sagt in beiden Fassungen die Ebene.
 function markSvg(pos, ebene, opt = {}) {
   const col = COL[ebene] || "var(--line)";
   const outline = !!opt.outline;
+  const form = formVon(pos, ebene) || "quadrat";
   const common = outline
     ? { fill: "none", stroke: col, "stroke-width": opt.solid ? 7 : 5, "stroke-dasharray": opt.solid ? null : "10 7", "stroke-linejoin": "round" }
     : { fill: col };
-  const shape = pos === 1 ? svg("polygon", { points: "50,6 95,92 5,92", ...common })
-    : pos === 2 ? svg("circle", { cx: 50, cy: 50, r: 45, ...common })
-    : svg("rect", { x: 7, y: 7, width: 86, height: 86, ...common });
-  const kids = [shape];
+  const kids = [svg("path", { d: FORM_PFAD[form], ...common })];
   if (!outline) {
-    const t = svg("text", { x: 50, y: pos === 1 ? 74 : 63, "text-anchor": "middle", "font-size": 40, "font-weight": 700, fill: ebene === 2 ? "#fff" : "#111" });
-    t.textContent = String(ebene); kids.push(t);
+    const text = imZeichen(pos, ebene), gr = schriftGroesse(text);
+    const t = svg("text", { x: 50, y: (FORM_MITTE[form] + gr * 0.34).toFixed(1), "text-anchor": "middle", "font-size": gr, "font-weight": 700, "font-family": SCHRIFT, fill: ebene === 2 ? "#fff" : "#111" });
+    t.textContent = text; kids.push(t);
   }
-  return svg("svg", { viewBox: "0 0 100 100", class: opt.cls || "mark", "aria-label": `Ebene ${ebene}, ${SHAPE_NAMES[pos] || ""}` }, ...kids);
+  return svg("svg", { viewBox: "0 0 100 100", class: opt.cls || "mark", "aria-label": zeichenName(pos, ebene) }, ...kids);
 }
 
 /* ---------- Protokoll ---------- */
@@ -269,12 +269,13 @@ async function tick() {
     if (mroi) {
       const m = analyzeMark(scanner.pixels(mroi, 96));
       if (m.level) markSeen = m;
-      markOk = m.level === target.ebene && m.shape === target.pos;
+      // Alt prüft die Kamera Farbe (Ebene) und Form (Fach). Neu sagen Farbe und Form beide die Ebene; das Fach prüft nur der Code.
+      markOk = m.level === target.ebene && m.form === formVon(target.pos, target.ebene);
       if (markOk) camState.markAt = now;
       ringEl.classList.toggle("ok", now - camState.markAt < 700);
       if (m.level && m.shape && !markOk && now - camState.lastMarkWrongAt > 4000) {
         camState.lastMarkWrongAt = now;
-        log("zeichen_falsch", p.id, target.code, "gesehen Ebene " + m.level + " " + (SHAPE_NAMES[m.shape] || "?"));
+        log("zeichen_falsch", p.id, target.code, "gesehen Ebene " + m.level + " " + (FORM_NAME[m.form] || "?"));
         commit();
       }
     }
@@ -303,7 +304,7 @@ async function tick() {
   if (hint) {
     hint.classList.remove("warn");
     hint.textContent = markRecent ? "Zeichen passt. Code im Rahmen halten." :
-      markSeen && markSeen.shape ? "Anderes Zeichen. Gesucht: Ebene " + target.ebene + ", " + SHAPE_NAMES[target.pos] + "." :
+      markSeen && markSeen.shape ? "Anderes Zeichen. Gesucht: Ebene " + target.ebene + ", " + FORM_NAME[formVon(target.pos, target.ebene)] + "." :
       "Etikett in den Rahmen, Zeichen in die Form.";
   }
 }
@@ -342,10 +343,13 @@ function fotoDatei(text) {
     onchange: async e => { const d = e.target.files && e.target.files[0]; if (!d) return; try { stopCam(); fotoAuswerten(await verkleinern(d, 1280, 0.82)); } catch (x) { H.err = "Dieses Bild lässt sich nicht lesen."; render(); } } });
   return h("label", { class: "link datei-wahl" }, text, inp);
 }
-// Kleine Form ohne Ziffer und ohne Farbe: zeigt unter der Regalkarte, welches Fach welche Form hat.
+// Kleine Form ohne Ziffer und ohne Farbe: zeigt unter der Regalkarte, welches Fach welche Form hat (alte Fassung).
 function formSvg(pos, on) {
-  const shape = pos === 1 ? svg("polygon", { points: "50,8 94,90 6,90" }) : pos === 2 ? svg("circle", { cx: 50, cy: 50, r: 43 }) : svg("rect", { x: 9, y: 9, width: 82, height: 82 });
-  return svg("svg", { viewBox: "0 0 100 100", class: "rack-form" + (on ? " on" : "") }, shape);
+  return svg("svg", { viewBox: "0 0 100 100", class: "rack-form" + (on ? " on" : "") }, svg("path", { d: FORM_PFAD[FORM_FACH[pos]] }));
+}
+// Neue Fassung: die Form gehört zur Ebene und steht links neben der Zeile, in der Farbe der Ebene.
+function ebenenForm(e) {
+  return svg("svg", { viewBox: "0 0 100 100", class: "rack-eform" }, svg("path", { d: FORM_PFAD[FORM_EBENE[e]], fill: COL[e] }));
 }
 function rackMap(gang, marks) {
   const all = slots().filter(s => s.gang === gang);
@@ -365,12 +369,16 @@ function rackMap(gang, marks) {
   return h("div", { class: "rack" },
     h("div", { class: "rack-gang", text: "Gang " + gang }),
     ebenen.map(e => h("div", { class: "rack-row" },
-      h("div", { class: "rack-lab" + (onE.has(e) ? " on" : "") }, h("i", { style: "background:" + COL[e] }), String(e)),
+      h("div", { class: "rack-lab" + (onE.has(e) ? " on" : "") }, NEU ? ebenenForm(e) : h("i", { style: "background:" + COL[e] }), String(e)),
       felder.map(f => h("div", { class: "rack-feld" + (onF.has(f) && onE.has(e) ? " on" : "") },
         posn.map(pn => { const s = ss.find(x => x.feld === f && x.ebene === e && x.pos === pn); const m = s && marks[s.code];
           return h("div", { class: "rack-cell" + (m ? " " + m.kind : "") }, m && m.label ? m.label : ""); }))))),
-    // Links sagt die Farbe die Ebene, unten sagt die Form das Fach (wie auf den Platzcodes)
-    h("div", { class: "rack-formen", "aria-hidden": "true" }, h("span"), felder.map(f => h("div", { class: "rack-form-feld" }, posn.map(pn => h("span", null, formSvg(pn, onP.has(f + "-" + pn))))))),
+    // Wie auf den Platzcodes. Alt: links die Farbe der Ebene, unten die Form des Fachs.
+    // Neu: links Farbe und Form der Ebene, unten die Zahl des Fachs.
+    h("div", { class: "rack-formen", "aria-hidden": "true" }, h("span"), felder.map(f => h("div", { class: "rack-form-feld" }, posn.map(pn => {
+      const an = onP.has(f + "-" + pn);
+      return h("span", null, NEU ? h("b", { class: "rack-zahl" + (an ? " on" : ""), style: "font-family:" + SCHRIFT, text: fachText(pn) }) : formSvg(pn, an));
+    })))),
     h("div", { class: "rack-foot" }, h("span"), felder.map(f => h("span", { class: onF.has(f) ? "on" : "", text: String(f).padStart(2, "0") }))));
 }
 function view() {

@@ -1,7 +1,9 @@
 // Regal in 3D: zweite Ansicht neben der Vorderansicht. Gleiche Daten, gleiche Farben, gleiche Auswahl.
-// Unter jedem Fach hängt am Träger das Zeichen des Platzcodes: Farbe = Ebene, Form = Fach
-// (Dreieck 1, Kreis 2, Quadrat 3). Für Ebene 1 liegt das Zeichen vor dem Fach am Boden.
+// Unter jedem Fach hängt am Träger das Zeichen des Platzcodes, in der Fassung aus mark.js
+// (alt: Farbe = Ebene, Form = Fach; neu: Farbe und Form = Ebene, Fach als Zahl).
+// Für Ebene 1 liegt das Zeichen vor dem Fach am Boden.
 // three.js wird erst beim ersten Öffnen geladen. Die Bühne bleibt erhalten, wenn die Seite neu gezeichnet wird.
+import { NEU, FORM_EBENE, SCHRIFT, formVon, imZeichen, schriftGroesse } from "./mark.js";
 
 const FELD_B = 2.7, TIEFE = 1.1, TRAEGER = 0.12, PFOSTEN = 0.1, LAST_B = 0.8, LAST_T = 1.0;
 const FLAECHE = { occ: "--occ", "u-A": "--uA", "u-B": "--uB", "u-C": "--uC", "h-krit": "--hk", "h-bald": "--hb", "h-ok": "--ho", "h-none": "--soft" };
@@ -306,21 +308,23 @@ function bauen() {
     const o = new T.Mesh(g, new T.MeshBasicMaterial({ color: wahl, transparent: true, opacity: SCHWEBE, depthWrite: false })); G.add(o); return o;
   };
 
-  // Zeichen: ein Bild mit allen 12 Zeichen (4 Ebenen × 3 Formen), jedes Fach zeigt seinen Ausschnitt
+  // Zeichen: ein Bild mit allen 12 Zeichen (4 Ebenen × 3 Fächer), jedes Fach zeigt seinen Ausschnitt
   const K = 128, bild = document.createElement("canvas"); bild.width = K * 4; bild.height = K * 3;
   const c2 = bild.getContext("2d");
   ebenen.forEach((e, spalte) => {
     const farbe = rgb("--l" + e);
-    for (let form = 1; form <= 3; form++) {
-      const x = spalte * K, yy = (form - 1) * K, r = K * 0.44, mx = x + K / 2, my = yy + K / 2;
+    for (let fach = 1; fach <= 3; fach++) {
+      const x = spalte * K, yy = (fach - 1) * K, r = K * 0.44, mx = x + K / 2, my = yy + K / 2;
+      const form = formVon(fach, e), text = imZeichen(fach, e);
       c2.fillStyle = hex(farbe); c2.beginPath();
-      if (form === 1) { c2.moveTo(mx, my - r); c2.lineTo(mx + r, my + r * 0.86); c2.lineTo(mx - r, my + r * 0.86); c2.closePath(); }
-      else if (form === 2) c2.arc(mx, my, r * 0.94, 0, Math.PI * 2);
+      if (form === "dreieck") { c2.moveTo(mx, my - r); c2.lineTo(mx + r, my + r * 0.86); c2.lineTo(mx - r, my + r * 0.86); c2.closePath(); }
+      else if (form === "kreis") c2.arc(mx, my, r * 0.94, 0, Math.PI * 2);
+      else if (form === "raute") { c2.moveTo(mx, my - r); c2.lineTo(mx + r, my); c2.lineTo(mx, my + r); c2.lineTo(mx - r, my); c2.closePath(); }
       else c2.rect(mx - r * 0.84, my - r * 0.84, r * 1.68, r * 1.68);
       c2.fill();
       c2.fillStyle = hell(farbe) > 0.3 ? "#111111" : "#ffffff";
-      c2.font = "700 " + Math.round(K * 0.4) + "px Inter, system-ui, sans-serif"; c2.textAlign = "center"; c2.textBaseline = "middle";
-      c2.fillText(String(e), mx, my + (form === 1 ? r * 0.3 : 0.04 * K));
+      c2.font = "700 " + Math.round(K * schriftGroesse(text) / 100) + "px " + SCHRIFT; c2.textAlign = "center"; c2.textBaseline = "middle";
+      c2.fillText(text, mx, my + (form === "dreieck" ? r * 0.3 : 0.04 * K));
     }
   });
   const tex = new T.CanvasTexture(bild); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 4;
@@ -344,7 +348,7 @@ function bauen() {
   const gew = d.faecher.find(f => f.sel);
   B.marken.replaceChildren(
     ...felder.map(f => schild(el("span", "r3-feld" + (gew && gew.feld === f ? " on" : ""), "Feld " + String(f).padStart(2, "0")), fx(f) + FELD_B / 2, 0, vorn + 1.05, "translate(-50%, 2px)", true)),
-    ...ebenen.map(e => { const s = el("span", "r3-ebene" + (gew && gew.ebene === e ? " on" : "")); const i = el("i"); i.style.background = "var(--l" + e + ")"; s.append(i, "Ebene " + e); return schild(s, -0.75, basis[e] + hmax[e] / 2, 0, "translate(-100%, -50%)"); }));
+    ...ebenen.map(e => { const s = el("span", "r3-ebene" + (gew && gew.ebene === e ? " on" : "")); const i = el("i"); i.style.background = "var(--l" + e + ")"; if (NEU) i.className = "f-" + FORM_EBENE[e]; s.append(i, "Ebene " + e); return schild(s, -0.75, basis[e] + hmax[e] / 2, 0, "translate(-100%, -50%)"); }));
 
   B.canvas.setAttribute("aria-label", "Regal Gang " + d.gang + " in 3D, " + d.faecher.filter(f => f.belegt).length + " von " + d.faecher.length + " Plätzen belegt. Einzelne Plätze stehen in der Vorderansicht.");
 }

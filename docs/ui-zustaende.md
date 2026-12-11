@@ -23,6 +23,18 @@ Haupt-Knopf (schwarz): Hover etwas heller (`--ink-hover`). Gesperrt: graue Fläc
 
 Farben sind nur Graustufen; Farbe bleibt den Daten vorbehalten (Ebenenfarben, Umschlag, Haltbarkeit, Warnung). Einzige Ausnahme: das gewählte Fach im Regal (`--wahl`).
 
+## Zeichen der Plätze
+
+Drei Fassungen, umgeschaltet über die Adresse (`?zeichen=zahl`, `?zeichen=rom`, ohne Zusatz die alte). Festgelegt in `mark.js`, alle Ansichten lesen von dort.
+
+| Fassung | Ebene | Fach |
+|---|---|---|
+| alt | Farbe, Zahl im Zeichen | Form: Dreieck 1, Kreis 2, Quadrat 3 |
+| zahl | Farbe und Form: 4 Kreis, 3 Dreieck, 2 Quadrat, 1 Raute | Zahl im Zeichen: 1, 2, 3 |
+| rom | wie zahl | römische Zahl im Zeichen: I, II, III (Schrift mit Füßchen, sonst sehen sie aus wie Striche) |
+
+In den neuen Fassungen steht die Form der Ebene überall dort, wo vorher der Farbstreifen oder das Farbquadrat der Ebene stand (Regalkarte am Handheld, Vorderansicht, 3D, Fachdetail). Unter der Regalkarte am Handheld stehen statt der Formen die Zahlen der Fächer.
+
 ## Maße und Abstände
 
 - Abstände nur aus der Reihe 4 · 8 · 12 · 16 · 20 · 24 px (`--s1` … `--s6`).
